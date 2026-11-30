@@ -1157,13 +1157,14 @@
             const width = Math.round(opening.width || params.width);
             const height = Math.round(opening.height || params.height);
             const sill = Math.round((opening.sill ?? params.sill) * 100);
+            const wallHeight = wall?.height ?? LEVEL_HEIGHT;
             const maxWidth = Math.max(20, Math.floor(wallLength - 10));
-            const maxHeight = Math.max(40, Math.floor(LEVEL_HEIGHT * 100 - sill - 2));
+            const maxHeight = Math.max(40, Math.floor(wallHeight * 100 - sill - 2));
             const title = params.isDoor ? 'Врата' : 'Прозорец';
             html = `<div class="property-kind">${title}</div>
                 <div class="property-row"><label for="opening-width">Ширина</label><div class="property-control"><input id="opening-width" data-opening-field="width" type="number" min="20" max="${maxWidth}" step="1" value="${width}"><span class="property-unit">см</span></div></div>
                 <div class="property-row"><label for="opening-height">Височина</label><div class="property-control"><input id="opening-height" data-opening-field="height" type="number" min="40" max="${maxHeight}" step="1" value="${height}"><span class="property-unit">см</span></div></div>
-                ${params.isDoor ? '' : `<div class="property-row"><label for="opening-sill">Височина на перваза</label><div class="property-control"><input id="opening-sill" data-opening-field="sill" type="number" min="0" max="${Math.max(0, LEVEL_HEIGHT * 100 - height - 2)}" step="1" value="${sill}"><span class="property-unit">см</span></div></div>`}
+                ${params.isDoor ? '' : `<div class="property-row"><label for="opening-sill">Височина на перваза</label><div class="property-control"><input id="opening-sill" data-opening-field="sill" type="number" min="0" max="${Math.max(0, wallHeight * 100 - height - 2)}" step="1" value="${sill}"><span class="property-unit">см</span></div></div>`}
                 <div class="property-help">Промяната обновява едновременно чертежа и 3D отвора.</div>`;
             propContent.innerHTML = html;
             propContent.querySelectorAll('[data-opening-field]').forEach(input => {
@@ -1171,11 +1172,20 @@
             });
             return;
         } else if (selectedElement.type === 'wall') {
-            let w = active.walls[selectedElement.index];
-            let len = Math.round(Math.hypot(w.x2 - w.x1, w.y2 - w.y1));
-            html = `<label>Дължина:</label><input type="text" value="${len} см" disabled>`;
+            const wall = active.walls[selectedElement.index];
+            if (!wall) return;
+            const length = Math.round(Math.hypot(wall.x2 - wall.x1, wall.y2 - wall.y1) * 10) / 10;
+            const height = Math.round((wall.height ?? LEVEL_HEIGHT) * 100);
+            html = `<div class="property-kind">${wall.isInner ? 'Вътрешна стена' : 'Външна стена'}</div>
+                <div class="property-row"><label for="wall-length">Дължина</label><div class="property-control"><input id="wall-length" data-wall-field="length" type="number" min="1" max="5000" step="0.1" value="${length}"><span class="property-unit">см</span></div></div>
+                <div class="property-row"><label for="wall-height">Височина</label><div class="property-control"><input id="wall-height" data-wall-field="height" type="number" min="50" max="1000" step="1" value="${height}"><span class="property-unit">см</span></div></div>
+                <label for="wall-type">Тип стена</label><select id="wall-type" data-wall-field="type"><option value="outer" ${wall.isInner ? '' : 'selected'}>Външна</option><option value="inner" ${wall.isInner ? 'selected' : ''}>Вътрешна</option></select>
+                <div class="property-help">Дължината мести края на стената и свързаните върхове. Промените се виждат в 2D и 3D.</div>`;
         }
         propContent.innerHTML = html;
+        propContent.querySelectorAll('[data-wall-field]').forEach(input => {
+            input.addEventListener('change', () => updateWallProperty(input.dataset.wallField, input.value));
+        });
     }
 
     function updateOpeningProperty(field, value) {
@@ -1194,6 +1204,7 @@
         }
 
         saveState();
+        const wallHeight = wall.height ?? LEVEL_HEIGHT;
         const sillM = opening.sill ?? params.sill;
         const heightCm = opening.height || params.height;
         if (field === 'width') {
@@ -1202,11 +1213,81 @@
             const centerT = Number.isFinite(Number(opening.t)) ? Number(opening.t) : 0.5;
             opening.t = Math.max(margin, Math.min(1 - margin, centerT));
         } else if (field === 'height') {
-            const maximum = Math.max(40, Math.floor(LEVEL_HEIGHT * 100 - sillM * 100 - 2));
+            const maximum = Math.max(40, Math.floor(wallHeight * 100 - sillM * 100 - 2));
             opening.height = Math.max(40, Math.min(Math.round(numericValue), maximum));
         } else if (field === 'sill' && !params.isDoor) {
-            const maximum = Math.max(0, LEVEL_HEIGHT - heightCm / 100 - 0.02);
+            const maximum = Math.max(0, wallHeight - heightCm / 100 - 0.02);
             opening.sill = Math.max(0, Math.min(numericValue / 100, maximum));
+        }
+
+        update3D();
+        draw2D();
+        updatePropertiesPanel();
+    }
+
+    function updateWallProperty(field, value) {
+        if (!selectedElement || selectedElement.type !== 'wall') return;
+        const active = getActive();
+        const wall = active.walls[selectedElement.index];
+        if (!wall) return;
+
+        if (field === 'type') {
+            saveState();
+            wall.isInner = value === 'inner';
+        } else {
+            const numericValue = Number(value);
+            if (!Number.isFinite(numericValue)) {
+                updatePropertiesPanel();
+                return;
+            }
+
+            if (field === 'length') {
+                const oldLength = Math.hypot(wall.x2 - wall.x1, wall.y2 - wall.y1);
+                if (oldLength <= 0 || numericValue < 1 || numericValue > 5000) {
+                    updatePropertiesPanel();
+                    return;
+                }
+                const targetLength = Math.round(numericValue * 10) / 10;
+                const oldPoint = { x: wall.x2, y: wall.y2 };
+                const directionX = (wall.x2 - wall.x1) / oldLength;
+                const directionY = (wall.y2 - wall.y1) / oldLength;
+                const newPoint = {
+                    x: wall.x1 + directionX * targetLength,
+                    y: wall.y1 + directionY * targetLength
+                };
+                saveState();
+                const moveIfConnected = (item, xKey, yKey) => {
+                    if (Math.hypot(item[xKey] - oldPoint.x, item[yKey] - oldPoint.y) <= SNAP_RES / 2) {
+                        item[xKey] = newPoint.x;
+                        item[yKey] = newPoint.y;
+                    }
+                };
+                active.walls.forEach(segment => {
+                    moveIfConnected(segment, 'x1', 'y1');
+                    moveIfConnected(segment, 'x2', 'y2');
+                });
+                active.railings.forEach(railing => {
+                    moveIfConnected(railing, 'x1', 'y1');
+                    moveIfConnected(railing, 'x2', 'y2');
+                });
+                [...active.slabs, ...active.roofs].forEach(polygon => polygon.pts.forEach(point => moveIfConnected(point, 'x', 'y')));
+            } else if (field === 'height') {
+                if (numericValue < 50 || numericValue > 1000) {
+                    updatePropertiesPanel();
+                    return;
+                }
+                saveState();
+                wall.height = numericValue / 100;
+                active.openings.filter(opening => opening.wallIndex === selectedElement.index).forEach(opening => {
+                    const params = getOpeningParams(opening.type);
+                    const sillLimit = Math.max(0, wall.height - 0.02);
+                    opening.sill = Math.min(opening.sill ?? params.sill, sillLimit);
+                    const maxOpeningHeight = Math.max(1, Math.floor((wall.height - opening.sill) * 100 - 2));
+                    opening.height = Math.min(opening.height || params.height, maxOpeningHeight);
+                });
+            } else {
+                return;
+            }
         }
 
         update3D();
@@ -1220,7 +1301,7 @@
         document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active')); 
         if(document.getElementById('btn-' + t)) document.getElementById('btn-' + t).classList.add('active'); 
         const toolNames = {
-            select: 'Избор и свойства', eraser: 'Изтриване', 'outer-wall': 'Външна стена',
+            select: 'Избор и свойс��ва', eraser: 'Изтриване', 'outer-wall': 'Външна стена',
             'inner-wall': 'Вътрешна стена', railing: 'Парапет', column: 'Колона',
             'ext-door': 'Външна врата', 'int-door': 'Интериорна врата', 'san-door': 'Санитарна врата',
             'french-window': 'Френски прозорец', 'san-window': 'Санитарен прозорец',
@@ -1603,6 +1684,7 @@
                 const wallLength = Math.hypot(wall.x2 - wall.x1, wall.y2 - wall.y1);
                 if (wallLength <= 0) return;
                 const thickness = wall.isInner ? 0.15 : 0.3;
+                const wallHeight = Math.max(0.5, Number(wall.height ?? LEVEL_HEIGHT));
                 const wallOpenings = openings
                     .filter(opening => opening.wallIndex === wallIndex)
                     .map(opening => {
@@ -1620,18 +1702,18 @@
                     const start = Math.max(cursor, requestedStart);
                     const end = Math.max(start, requestedEnd);
                     if (end - start < 1) return;
-                    addWallSegment(wall, cursor, start, 0, LEVEL_HEIGHT, yOffset, thickness);
+                    addWallSegment(wall, cursor, start, 0, wallHeight, yOffset, thickness);
 
-                    const sill = Math.max(0, Math.min(Number(opening.sill ?? params.sill), LEVEL_HEIGHT));
-                    const availableHeight = Math.max(0.1, LEVEL_HEIGHT - sill);
+                    const sill = Math.max(0, Math.min(Number(opening.sill ?? params.sill), wallHeight));
+                    const availableHeight = Math.max(0.1, wallHeight - sill);
                     const openingHeight = Math.min(Math.max(0.1, Number(opening.height || params.height) * SCALE), availableHeight);
                     const openingTop = sill + openingHeight;
                     addWallSegment(wall, start, end, 0, sill, yOffset, thickness);
-                    addWallSegment(wall, start, end, openingTop, LEVEL_HEIGHT, yOffset, thickness);
+                    addWallSegment(wall, start, end, openingTop, wallHeight, yOffset, thickness);
                     addOpeningAssembly(wall, start, end, sill, openingTop, yOffset, thickness, params.isDoor);
                     cursor = end;
                 });
-                addWallSegment(wall, cursor, wallLength, 0, LEVEL_HEIGHT, yOffset, thickness);
+                addWallSegment(wall, cursor, wallLength, 0, wallHeight, yOffset, thickness);
             });
 
             (level.columns || []).forEach(column => {
