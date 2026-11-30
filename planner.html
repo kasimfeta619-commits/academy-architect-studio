@@ -304,6 +304,9 @@
         .property-control input { min-width: 0; flex: 1; }
         .property-unit { color: var(--text-muted); font-size: 10px; }
         .property-help { margin-top: 12px; color: var(--text-muted); font-size: 9px; line-height: 1.45; }
+        .property-action { width: 100%; margin-top: 9px; padding: 7px 9px; border: 1px solid #59646d; border-radius: 6px; color: #e8eeee; background: #30383f; font: inherit; font-size: 10px; cursor: pointer; }
+        .property-action:hover { border-color: var(--accent); background: #39434a; }
+        .property-action:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
         @media (max-width: 880px) {
             .topbar { gap: 9px; padding: 0 12px; }
@@ -1175,17 +1178,21 @@
             const wall = active.walls[selectedElement.index];
             if (!wall) return;
             const length = Math.round(Math.hypot(wall.x2 - wall.x1, wall.y2 - wall.y1) * 10) / 10;
+            const angle = (Math.atan2(wall.y2 - wall.y1, wall.x2 - wall.x1) * 180 / Math.PI + 360) % 360;
             const height = Math.round((wall.height ?? LEVEL_HEIGHT) * 100);
             html = `<div class="property-kind">${wall.isInner ? 'Вътрешна стена' : 'Външна стена'}</div>
                 <div class="property-row"><label for="wall-length">Дължина</label><div class="property-control"><input id="wall-length" data-wall-field="length" type="number" min="1" max="5000" step="0.1" value="${length}"><span class="property-unit">см</span></div></div>
+                <div class="property-row"><label for="wall-angle">Ъгъл</label><div class="property-control"><input id="wall-angle" data-wall-field="angle" type="number" min="0" max="360" step="0.1" value="${Math.round(angle * 10) / 10}"><span class="property-unit">°</span></div></div>
+                <button type="button" class="property-action" data-wall-action="right-angle" aria-label="Подравни стената към най-близкия прав ъгъл">Подравни към прав ъгъл</button>
                 <div class="property-row"><label for="wall-height">Височина</label><div class="property-control"><input id="wall-height" data-wall-field="height" type="number" min="50" max="1000" step="1" value="${height}"><span class="property-unit">см</span></div></div>
                 <label for="wall-type">Тип стена</label><select id="wall-type" data-wall-field="type"><option value="outer" ${wall.isInner ? '' : 'selected'}>Външна</option><option value="inner" ${wall.isInner ? 'selected' : ''}>Вътрешна</option></select>
-                <div class="property-help">Дължината мести края на стената и свързаните върхове. Промените се виждат в 2D и 3D.</div>`;
+                <div class="property-help">Задайте точен ъгъл или подравнете стената хоризонтално/вертикално. Свързаните върхове се местят заедно.</div>`;
         }
         propContent.innerHTML = html;
         propContent.querySelectorAll('[data-wall-field]').forEach(input => {
             input.addEventListener('change', () => updateWallProperty(input.dataset.wallField, input.value));
         });
+        propContent.querySelector('[data-wall-action="right-angle"]')?.addEventListener('click', updateWallToRightAngle);
     }
 
     function updateOpeningProperty(field, value) {
@@ -1225,6 +1232,16 @@
         updatePropertiesPanel();
     }
 
+    function updateWallToRightAngle() {
+        if (!selectedElement || selectedElement.type !== 'wall') return;
+        const wall = getActive().walls[selectedElement.index];
+        if (!wall) return;
+        const currentAngle = Math.atan2(wall.y2 - wall.y1, wall.x2 - wall.x1);
+        const rightAngle = Math.round(currentAngle / (Math.PI / 2)) * (Math.PI / 2);
+        const degrees = (rightAngle * 180 / Math.PI + 360) % 360;
+        updateWallProperty('angle', degrees);
+    }
+
     function updateWallProperty(field, value) {
         if (!selectedElement || selectedElement.type !== 'wall') return;
         const active = getActive();
@@ -1236,25 +1253,38 @@
             wall.isInner = value === 'inner';
         } else {
             const numericValue = Number(value);
-            if (!Number.isFinite(numericValue)) {
+            if (String(value).trim() === '' || !Number.isFinite(numericValue)) {
                 updatePropertiesPanel();
                 return;
             }
 
-            if (field === 'length') {
+            if (field === 'length' || field === 'angle') {
                 const oldLength = Math.hypot(wall.x2 - wall.x1, wall.y2 - wall.y1);
-                if (oldLength <= 0 || numericValue < 1 || numericValue > 5000) {
+                if (oldLength <= 0) {
                     updatePropertiesPanel();
                     return;
                 }
-                const targetLength = Math.round(numericValue * 10) / 10;
+                if (field === 'length' && (numericValue < 1 || numericValue > 5000)) {
+                    updatePropertiesPanel();
+                    return;
+                }
+                if (field === 'angle' && (numericValue < 0 || numericValue > 360)) {
+                    updatePropertiesPanel();
+                    return;
+                }
+                const targetLength = field === 'length' ? Math.round(numericValue * 10) / 10 : oldLength;
+                const targetAngle = field === 'angle'
+                    ? numericValue * Math.PI / 180
+                    : Math.atan2(wall.y2 - wall.y1, wall.x2 - wall.x1);
                 const oldPoint = { x: wall.x2, y: wall.y2 };
-                const directionX = (wall.x2 - wall.x1) / oldLength;
-                const directionY = (wall.y2 - wall.y1) / oldLength;
                 const newPoint = {
-                    x: wall.x1 + directionX * targetLength,
-                    y: wall.y1 + directionY * targetLength
+                    x: Math.round((wall.x1 + Math.cos(targetAngle) * targetLength) / SNAP_RES) * SNAP_RES,
+                    y: Math.round((wall.y1 + Math.sin(targetAngle) * targetLength) / SNAP_RES) * SNAP_RES
                 };
+                if (Math.hypot(newPoint.x - oldPoint.x, newPoint.y - oldPoint.y) < SNAP_RES / 2) {
+                    updatePropertiesPanel();
+                    return;
+                }
                 saveState();
                 const moveIfConnected = (item, xKey, yKey) => {
                     if (Math.hypot(item[xKey] - oldPoint.x, item[yKey] - oldPoint.y) <= SNAP_RES / 2) {
@@ -1314,7 +1344,9 @@
             ? 'Плоча: кликнете за върхове, после Enter или началната точка. Прецизност: 1 мм.'
             : t === 'roof'
                 ? 'Покрив: кликнете за върхове, после Enter или началната точка. Прецизност: 1 мм.'
-                : `Активен инструмент: ${toolNames[t] || t}. Прецизност на поставяне: 1 мм.`;
+                : ['outer-wall', 'inner-wall'].includes(t)
+                    ? `Активен инструмент: ${toolNames[t]}. Стените се прихващат хоризонтално/вертикално; за готова стена използвайте „Подравни към прав ъгъл“.`
+                    : `Активен инструмент: ${toolNames[t] || t}. Прецизност на поставяне: 1 мм.`;
         draw2D(); 
     }
 
