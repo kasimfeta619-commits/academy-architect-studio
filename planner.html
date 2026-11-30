@@ -465,7 +465,8 @@
 
 <script>
     const GRID_SIZE = 100;
-    const SNAP_RES = 25;
+    const SNAP_RES = 0.1;
+    const GRID_DISPLAY_RES = 5;
     const SCALE = 0.01; 
     const LEVEL_HEIGHT = 2.60;
 
@@ -630,9 +631,9 @@
         let allPoints = [];
         active.walls.forEach(w => allPoints.push({x: w.x1, y: w.y1}, {x: w.x2, y: w.y2}));
         active.railings.forEach(r => allPoints.push({x: r.x1, y: r.y1}, {x: r.x2, y: r.y2}));
-        if(polyPoints.length > 0) allPoints.push(polyPoints[0]);
+        if(polyPoints.length >= 3) allPoints.push(polyPoints[0]);
 
-        let bestDist = 20 / zoom; 
+        let bestDist = (['slab', 'roof'].includes(tool) ? 12 : 20) / zoom;
         let snapPt = null;
 
         for (let pt of allPoints) {
@@ -737,6 +738,33 @@
         totalAreaDisplay.innerText = totalBuiltArea.toFixed(1);
     }
 
+    function finishPolygon(saveHistory = true) {
+        if (!['slab', 'roof'].includes(tool) || polyPoints.length < 3) {
+            hintBox.innerText = 'Добавете поне три точки, за да завършите контура.';
+            return false;
+        }
+
+        const twiceArea = polyPoints.reduce((sum, point, index) => {
+            const next = polyPoints[(index + 1) % polyPoints.length];
+            return sum + point.x * next.y - next.x * point.y;
+        }, 0);
+        if (Math.abs(twiceArea) < 0.02) {
+            hintBox.innerText = 'Контурът е твърде малък или точките лежат на една линия.';
+            return false;
+        }
+
+        if (saveHistory) saveState();
+        const active = getActive();
+        const points = polyPoints.map(point => ({ x: point.x, y: point.y }));
+        if (tool === 'slab') active.slabs.push({ pts: points, name: `Стая ${active.slabs.length + 1}` });
+        else active.roofs.push({ pts: points });
+        polyPoints = [];
+        update3D();
+        draw2D();
+        hintBox.innerText = tool === 'slab' ? 'Плочата е начертана.' : 'Покривът е начертан.';
+        return true;
+    }
+
     function draw2D() {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         
@@ -748,18 +776,19 @@
         let endX = startX + canvas.width / zoom, endY = startY + canvas.height / zoom;
 
         ctx.lineWidth = 1 / zoom;
-        let gridStartRawX = Math.floor(startX / SNAP_RES) * SNAP_RES;
-        let gridEndRawX = Math.ceil(endX / SNAP_RES) * SNAP_RES;
-        let gridStartRawY = Math.floor(startY / SNAP_RES) * SNAP_RES;
-        let gridEndRawY = Math.ceil(endY / SNAP_RES) * SNAP_RES;
+        const gridStep = zoom < 0.5 ? GRID_DISPLAY_RES * 5 : zoom < 1 ? GRID_DISPLAY_RES * 2 : GRID_DISPLAY_RES;
+        let gridStartRawX = Math.floor(startX / gridStep) * gridStep;
+        let gridEndRawX = Math.ceil(endX / gridStep) * gridStep;
+        let gridStartRawY = Math.floor(startY / gridStep) * gridStep;
+        let gridEndRawY = Math.ceil(endY / gridStep) * gridStep;
 
-        for(let i = gridStartRawX; i <= gridEndRawX; i += SNAP_RES) { 
-            ctx.strokeStyle = i % GRID_SIZE === 0 ? "#cbd5e1" : "#e2e8f0"; 
-            ctx.beginPath(); ctx.moveTo(i, startY); ctx.lineTo(i, endY); ctx.stroke(); 
+        for(let i = gridStartRawX; i <= gridEndRawX; i += gridStep) {
+            ctx.strokeStyle = i % GRID_SIZE === 0 ? "#cbd5e1" : "#e2e8f0";
+            ctx.beginPath(); ctx.moveTo(i, startY); ctx.lineTo(i, endY); ctx.stroke();
         }
-        for(let i = gridStartRawY; i <= gridEndRawY; i += SNAP_RES) { 
-            ctx.strokeStyle = i % GRID_SIZE === 0 ? "#cbd5e1" : "#e2e8f0"; 
-            ctx.beginPath(); ctx.moveTo(startX, i); ctx.lineTo(endX, i); ctx.stroke(); 
+        for(let i = gridStartRawY; i <= gridEndRawY; i += gridStep) {
+            ctx.strokeStyle = i % GRID_SIZE === 0 ? "#cbd5e1" : "#e2e8f0";
+            ctx.beginPath(); ctx.moveTo(startX, i); ctx.lineTo(endX, i); ctx.stroke();
         }
 
         let active = getActive();
@@ -856,6 +885,37 @@
             ctx.fillStyle = "#1e293b"; ctx.font = `600 ${10/zoom}px Inter`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
             ctx.fillText(f.type.toUpperCase(), f.x, f.y);
         });
+
+        if (polyPoints.length > 0) {
+            const previewPoint = currentMousePos
+                ? getSnapPoint(currentMousePos.clientX, currentMousePos.clientY)
+                : null;
+            ctx.save();
+            ctx.strokeStyle = tool === 'slab' ? "#0284c7" : "#dc2626";
+            ctx.fillStyle = tool === 'slab' ? "rgba(14, 165, 233, 0.12)" : "rgba(220, 38, 38, 0.1)";
+            ctx.lineWidth = 2 / zoom;
+            ctx.setLineDash([7 / zoom, 4 / zoom]);
+            ctx.beginPath();
+            polyPoints.forEach((point, index) => {
+                if (index === 0) ctx.moveTo(point.x, point.y);
+                else ctx.lineTo(point.x, point.y);
+            });
+            if (previewPoint) ctx.lineTo(previewPoint.x, previewPoint.y);
+            if (polyPoints.length >= 2) {
+                ctx.lineTo(polyPoints[0].x, polyPoints[0].y);
+                ctx.fill();
+            }
+            ctx.stroke();
+            ctx.setLineDash([]);
+            polyPoints.forEach(point => {
+                ctx.beginPath();
+                ctx.arc(point.x, point.y, 4 / zoom, 0, Math.PI * 2);
+                ctx.fillStyle = "#fff";
+                ctx.fill();
+                ctx.stroke();
+            });
+            ctx.restore();
+        }
 
         ctx.restore();
         calculateArea();
@@ -1010,15 +1070,21 @@
                 }
             } else lastPoint = { x: snap.x, y: snap.y };
         } else if (['slab', 'roof'].includes(tool)) {
-            polyPoints.push({ x: snap.x, y: snap.y });
-            if (polyPoints.length >= 3 && Math.hypot(snap.x - polyPoints[0].x, snap.y - polyPoints[0].y) < 15/zoom) {
-                let pts = [...polyPoints]; pts.pop();
-                if (tool === 'slab') {
-                    let roomName = prompt("Въведи име на стаята:", "Стая");
-                    active.slabs.push({ pts, name: roomName || "Стая" });
-                } else { active.roofs.push({ pts }); }
-                polyPoints = []; update3D();
+            const isClosing = polyPoints.length >= 3
+                && Math.hypot(snap.x - polyPoints[0].x, snap.y - polyPoints[0].y) < 12 / zoom;
+            if (isClosing) {
+                finishPolygon(false);
+            } else {
+                const previousPoint = polyPoints[polyPoints.length - 1];
+                if (previousPoint && Math.hypot(snap.x - previousPoint.x, snap.y - previousPoint.y) < SNAP_RES / 2) {
+                    hintBox.innerText = 'Изберете нова точка или натиснете Escape за отказ.';
+                } else {
+                    polyPoints.push({ x: snap.x, y: snap.y });
+                    hintBox.innerText = `${tool === 'slab' ? 'Плоча' : 'Покрив'}: ${polyPoints.length} т. Натиснете Enter или кликнете началната точка за завършване.`;
+                }
+                draw2D();
             }
+            return;
         }
         draw2D();
     });
@@ -1052,6 +1118,21 @@
         draggedItem = null;
         if (wasDragging) update3D();
         draw2D();
+    });
+
+    window.addEventListener('keydown', event => {
+        const targetTag = event.target?.tagName;
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(targetTag)) return;
+        if (event.key === 'Escape' && polyPoints.length > 0) {
+            polyPoints = [];
+            draw2D();
+            hintBox.innerText = 'Чертането на контура е отменено.';
+            return;
+        }
+        if (event.key === 'Enter' && ['slab', 'roof'].includes(tool) && polyPoints.length >= 3) {
+            event.preventDefault();
+            finishPolygon();
+        }
     });
 
     function updatePropertiesPanel() {
@@ -1148,7 +1229,11 @@
             sink: 'Мивка', shower: 'Душ или вана', kitchen: 'Кухненски шкаф', fridge: 'Хладилник',
             slab: 'Плоча или стая', roof: 'Покрив'
         };
-        hintBox.innerText = `Активен инструмент: ${toolNames[t] || t}.`;
+        hintBox.innerText = t === 'slab'
+            ? 'Плоча: кликнете за върхове, после Enter или началната точка. Прецизност: 1 мм.'
+            : t === 'roof'
+                ? 'Покрив: кликнете за върхове, после Enter или началната точка. Прецизност: 1 мм.'
+                : `Активен инструмент: ${toolNames[t] || t}. Прецизност на поставяне: 1 мм.`;
         draw2D(); 
     }
 
