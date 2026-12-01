@@ -10,7 +10,7 @@
         (function() {
             const savedTheme = localStorage.getItem('siteTheme');
             if (savedTheme === 'dark') {
-                document.body.classList.add('dark-mode');
+                document.addEventListener('DOMContentLoaded', () => document.body.classList.add('dark-mode'), { once: true });
             }
         })();
     </script>
@@ -89,7 +89,7 @@
         </a>
         <nav id="nav-links">
             <a href="index.html">Начало</a>
-            <a href="projects.html">Проекти</a>
+            <a href="catalog.html">Проекти</a>
             <a href="about.html">За нас</a>
             <a href="planner.html">ИИ Планер</a>
             <a href="contact.html">Контакти</a>
@@ -100,7 +100,7 @@
     </header>
 
     <main class="project-detail-container">
-        <a href="projects.html" class="back-link">← Обратно към проектите</a>
+        <a href="catalog.html" class="back-link">← Обратно към проектите</a>
         <div id="projectDetailsArea">
             <p style="color: #8c8275;">Зареждане на детайлите за проекта...</p>
         </div>
@@ -250,7 +250,7 @@
                     `;
 
                 } else {
-                    container.innerHTML = `<h2>Проектът не е намерен.</h2><p><a href="projects.html" class="back-link">Върнете се към проектите</a></p>`;
+                    container.innerHTML = `<h2>Проектът не е намерен.</h2><p><a href="catalog.html" class="back-link">Върнете се към проектите</a></p>`;
                 }
             } catch (err) {
                 console.error("Грешка при зареждане на проекта:", err);

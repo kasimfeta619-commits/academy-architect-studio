@@ -174,14 +174,14 @@ const translations = {
         "project-floor-plans": "Разпределения по етажи",
         "project-facades": "Фасади и Разрези",
         "project-gallery": "Галерия",
-        "project-visuals": "Визуа��и��ации",
+        "project-visuals": "Визуализации",
         "spec-category": "Категория",
         "spec-style": "Стил",
         "spec-construction": "Конструкция",
         "spec-area": "Площ",
         "spec-floors": "Етажи",
         "spec-price": "Цена на проекта",
-        "loading-project": "Зареждане на детайлит�� за проекта..."
+        "loading-project": "Зареждане на детайлите за проекта..."
     },
     "en": {
         // Navigation & General
