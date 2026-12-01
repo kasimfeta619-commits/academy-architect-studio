@@ -458,10 +458,9 @@
         }
 
         // Функция за изход от системата
-        function logoutUser() {
-            localStorage.removeItem('isLoggedIn');
-            localStorage.removeItem('isUserLoggedIn');
-            localStorage.removeItem('isAdmin');
+        async function logoutUser() {
+            const client = await window.getSupabaseClient();
+            await client.auth.signOut();
             window.location.href = 'index.html';
         }
 
@@ -563,36 +562,7 @@
 
         // Динамична проверка на статуса на входа за навигацията с падащо меню
         function updateNavAuthStatus() {
-            const container = document.getElementById('navAuthContainer');
-            if (!container) return;
-
-            const isUserLoggedIn = localStorage.getItem('isLoggedIn') === 'true' || localStorage.getItem('isUserLoggedIn') === 'true';
-            const isAdmin = localStorage.getItem('isAdmin') === 'true';
-
-            if (isUserLoggedIn) {
-                container.innerHTML = `
-                    <div style="position: relative; display: inline-block;">
-                        <div onclick="toggleUserDropdown(event)" style="display: flex; align-items: center; gap: 8px; cursor: pointer; color: inherit;">
-                            <div style="position: relative; display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; background: rgba(0,0,0,0.05); border-radius: 50%;">
-                                <svg viewBox="0 0 24 24" style="width: 20px; height: 20px; fill: currentColor;">
-                                    <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
-                                </svg>
-                                <span style="position: absolute; top: 1px; right: 1px; width: 9px; height: 9px; background-color: #2ecc71; border: 2px solid var(--bg-color, #fff); border-radius: 50%;"></span>
-                            </div>
-                            <span style="font-weight: 600; font-size: 0.95rem;">${isAdmin ? 'Админ' : 'Профил'}</span>
-                        </div>
-                        
-                        <div id="userDropdownMenu" style="display: none; position: absolute; right: 0; top: 45px; background: var(--bg-color, #fff); border: 1px solid rgba(0,0,0,0.1); box-shadow: 0 4px 12px rgba(0,0,0,0.15); border-radius: 8px; padding: 8px; min-width: 150px; z-index: 1000;">
-                            ${isAdmin ? '<a href="admin.html" style="display: block; padding: 8px 12px; color: inherit; text-decoration: none; font-size: 0.9rem; border-radius: 4px; margin-bottom: 4px;">Админ панел</a>' : ''}
-                            <button onclick="logoutUser()" style="width: 100%; text-align: left; background: none; border: none; padding: 8px 12px; color: #e74c3c; font-weight: 600; font-size: 0.9rem; cursor: pointer; border-radius: 4px; display: flex; align-items: center; gap: 6px;">Изход</button>
-                        </div>
-                    </div>
-                `;
-            } else {
-                container.innerHTML = `
-                    <a href="login.html" class="btn-login" data-key="nav-login">Login</a>
-                `;
-            }
+            window.refreshSiteAuthUI?.();
         }
 
         document.addEventListener("DOMContentLoaded", function() {
@@ -620,7 +590,8 @@
             }
         });
 	</script>
-	<script src="support-widget.js"></script>
+		<script src="auth.js"></script>
+		<script src="support-widget.js"></script>
 	<script src="global-wishlist.js"></script>
 </body>
 </html>

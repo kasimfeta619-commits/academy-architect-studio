@@ -1,21 +1,22 @@
 document.addEventListener('DOMContentLoaded', async function () {
   if (document.querySelector('.support-widget')) return;
 
-  // Инициализация на Firebase (използва същите настройки като в contact.html)
-  const firebaseConfig = {
-      apiKey: "AIzaSyDeezhyddNjZyOeo9MyuwOuhXvFCCscUzg",
-      authDomain: "architect-studio-1810c.firebaseapp.com",
-      projectId: "architect-studio-1810c",
-      storageBucket: "architect-studio-1810c.firebasestorage.app",
-      messagingSenderId: "1053914253758",
-      appId: "1:1053914253758:web:97d9bc28ac5465730311ef",
-      measurementId: "G-NN7GYSF55G"
-  };
-
-  if (typeof firebase !== 'undefined' && !firebase.apps.length) {
-      firebase.initializeApp(firebaseConfig);
+  async function getSupabaseClient() {
+    if (typeof window.getSupabaseClient !== 'function') {
+      await new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'supabase-client.js';
+        script.onload = resolve;
+        script.onerror = () => reject(new Error('Could not load Supabase client.'));
+        document.head.appendChild(script);
+      });
+    }
+    return window.getSupabaseClient();
   }
-  const db = (typeof firebase !== 'undefined') ? firebase.firestore() : null;
+
+  function toSofiaISOString(dateValue, timeValue) {
+    return window.toSofiaISOString(dateValue, timeValue);
+  }
 
   const translations = {
     bg: {
@@ -119,23 +120,14 @@ document.addEventListener('DOMContentLoaded', async function () {
   let bookedSlotsForDate = [];
 
   async function fetchBookedSlots(dateVal) {
-    if (!db) return [];
     try {
-      const snapshot = await db.collection('studioBookings').get();
-      let taken = [];
-      snapshot.forEach(doc => {
-        const data = doc.data();
-        if (data.datetime && data.datetime.startsWith(dateVal)) {
-          const parts = data.datetime.split(' ');
-          if (parts.length >= 2) {
-            taken.push(parts[1].substring(0, 5));
-          }
-        }
-      });
-      return taken;
-    } catch (err) {
-      console.error("Грешка при зареждане на часовете:", err);
-      return [];
+      const client = await getSupabaseClient();
+      const { data, error } = await client.rpc('get_booked_slots', { target_date: dateVal });
+      if (error) throw error;
+      return (data || []).map((row) => String(row.slot_time).slice(0, 5));
+    } catch (error) {
+      console.error('Could not load available appointment slots.', error);
+      return workingHours.slice();
     }
   }
 
@@ -356,7 +348,7 @@ document.addEventListener('DOMContentLoaded', async function () {
           return;
         }
 
-        // Стъпка 3: Финално потвърждение и запис във Firebase `studioBookings`
+        // Стъпка 3: Финално потвърждение и запис в Supabase
         if (target.classList.contains('support-confirm-booking')) {
           const nameInput = widget.querySelector('.support-name-input');
           const phoneInput = widget.querySelector('.support-phone-input');
@@ -370,36 +362,27 @@ document.addEventListener('DOMContentLoaded', async function () {
             return;
           }
 
-          const fullDatetime = `${clientData.date} ${clientData.time}:00`;
-          const serviceName = clientData.type 
-            ? `Консултация от уиджиет [Тип: ${clientData.type}, Локация: ${clientData.location}]` 
+          const serviceName = clientData.type
+            ? `Консултация от уиджиет [Тип: ${clientData.type}, Локация: ${clientData.location}]`
             : 'Директен час през уиджиет';
 
-          const newBooking = {
-            name: clientData.name,
-            phone: clientData.phone,
-            service: serviceName,
-            datetime: fullDatetime,
-            createdAt: new Date().toISOString()
-          };
-
           try {
-            if (db) {
-              // Записва директно в същата база данни и колекция като contact.html
-              await db.collection('studioBookings').add(newBooking);
-            } else {
-              let bookings = JSON.parse(localStorage.getItem('studioBookings') || '[]');
-              bookings.push(newBooking);
-              localStorage.setItem('studioBookings', JSON.stringify(bookings));
-            }
+            const client = await getSupabaseClient();
+            const { error } = await client.from('service_requests').insert({
+              request_type: 'booking',
+              name: clientData.name,
+              phone: clientData.phone,
+              service_type: serviceName,
+              appointment_at: toSofiaISOString(clientData.date, clientData.time),
+            });
+            if (error) throw error;
             currentView = 'booking-done';
             await renderWidgetContent();
-          } catch (err) {
-            console.error("Грешка при запис на час през уиджиета:", err);
-            let bookings = JSON.parse(localStorage.getItem('studioBookings') || '[]');
-            bookings.push(newBooking);
-            localStorage.setItem('studioBookings', JSON.stringify(bookings));
-            currentView = 'booking-done';
+          } catch (error) {
+            console.error('Widget booking submission failed.', error);
+            alert(lang === 'en' ? 'The booking could not be saved. Please choose another slot and try again.' : 'Часът не бе запазен. Изберете друг час и опитайте отново.');
+            bookedSlotsForDate = await fetchBookedSlots(clientData.date);
+            currentView = 'booking-time';
             await renderWidgetContent();
           }
           return;

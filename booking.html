@@ -122,7 +122,7 @@
                 </div>
                 <div class="form-group">
                     <label>Желана дата и час / Date & Time</label>
-                    <input type="datetime-local" id="clientDatetime" required>
+                    <input type="datetime-local" id="clientDatetime" step="1800" required>
                 </div>
                 <button type="submit" class="btn-primary" style="margin-top: 10px;">Изпрати запитване</button>
             </form>
@@ -131,6 +131,7 @@
 
     <script src="translations.js"></script>
     <script src="auth.js"></script>
+    <script src="supabase-client.js"></script>
     <script>
         // Превключване на тъмния режим
         function toggleDarkMode() {
@@ -148,22 +149,26 @@
             }
         });
 
-        document.getElementById('bookingForm').addEventListener('submit', (e) => {
-            e.preventDefault();
-            const newBooking = {
-                name: document.getElementById('clientName').value,
-                phone: document.getElementById('clientPhone').value,
-                service: document.getElementById('clientService').value,
-                datetime: document.getElementById('clientDatetime').value
-            };
-
-            let bookings = JSON.parse(localStorage.getItem('studioBookings') || '[]');
-            bookings.push(newBooking);
-            localStorage.setItem('studioBookings', JSON.stringify(bookings));
-
-            alert('Запитването е изпратено успешно!');
-            document.getElementById('bookingForm').reset();
-            window.location.href = 'index.html';
+        document.getElementById('bookingForm').addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const [dateValue, timeValue] = document.getElementById('clientDatetime').value.split('T');
+            try {
+                const client = await window.getSupabaseClient();
+                const { error } = await client.from('service_requests').insert({
+                    request_type: 'booking',
+                    name: document.getElementById('clientName').value.trim(),
+                    phone: document.getElementById('clientPhone').value.trim(),
+                    service_type: document.getElementById('clientService').value,
+                    appointment_at: window.toSofiaISOString(dateValue, timeValue),
+                });
+                if (error) throw error;
+                alert('Запитването е изпратено успешно!');
+                document.getElementById('bookingForm').reset();
+                window.location.href = 'index.html';
+            } catch (error) {
+                console.error('Booking submission failed.', error);
+                alert('Запитването не бе изпратено. Проверете данните и опитайте отново.');
+            }
         });
     </script>
     <script src="support-widget.js"></script>

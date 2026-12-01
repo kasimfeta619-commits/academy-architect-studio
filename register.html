@@ -50,7 +50,7 @@
                 </div>
                 <div>
                     <label style="display: block; margin-bottom: 8px; font-size: 0.8rem; letter-spacing: 1px; color: #665c52;">ПАРОЛА</label>
-                    <input type="password" id="regPassword" placeholder="•••••••" required style="width: 100%; padding: 12px; box-sizing: border-box; border: 1px solid #dcd6c8; background: #fff;">
+                    <input type="password" id="regPassword" minlength="8" autocomplete="new-password" placeholder="•••••••" required style="width: 100%; padding: 12px; box-sizing: border-box; border: 1px solid #dcd6c8; background: #fff;">
                 </div>
                 <button type="submit" style="width: 100%; padding: 14px; background-color: #1a1a1a; color: #fff; border: none; font-weight: bold; letter-spacing: 1px; cursor: pointer; text-transform: uppercase; margin-top: 10px;">РЕГИСТРИРАЙ СЕ</button>
             </form>
@@ -62,38 +62,38 @@
     </main>
 
     <script src="translations.js"></script>
+    <script src="supabase-client.js"></script>
     <script>
-        document.addEventListener("DOMContentLoaded", function() {
+        document.addEventListener("DOMContentLoaded", () => {
             initLanguage();
         });
 
-        document.getElementById('registerForm').addEventListener('submit', (e) => {
-            e.preventDefault();
-            const name = document.getElementById('regName').value;
-            const email = document.getElementById('regEmail').value;
+        document.getElementById('registerForm').addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const name = document.getElementById('regName').value.trim();
+            const email = document.getElementById('regEmail').value.trim().toLowerCase();
             const password = document.getElementById('regPassword').value;
-
-            let users = JSON.parse(localStorage.getItem('studioUsers') || '[]');
-            
-            // Проверка дали вече съществува такъв имейл
-            if(users.some(u => u.email === email)) {
-                alert('Този имейл вече е регистриран!');
+            if (password.length < 8) {
+                alert('Паролата трябва да е поне 8 символа.');
                 return;
             }
-
-            users.push({ name, email, password });
-            localStorage.setItem('studioUsers', JSON.stringify(users));
-
-            // Автоматично го влизаме като обикновен потребител
-            localStorage.setItem('isLoggedIn', 'true');
-            localStorage.setItem('userEmail', email);
-            localStorage.setItem('userName', name);
-            // Премахваме админ правата за сигурност, тъй като е обикновен потребител
-            localStorage.removeItem('isAdmin');
-            localStorage.removeItem('admin');
-
-            alert('Успешна регистрация!');
-            window.location.href = 'booking.html'; // Пращаме го директно към запитване
+            try {
+                const client = await window.getSupabaseClient();
+                const { data, error } = await client.auth.signUp({
+                    email,
+                    password,
+                    options: { data: { full_name: name }, emailRedirectTo: window.supabaseEmailRedirectTo },
+                });
+                if (error) throw error;
+                if (data.session) {
+                    window.location.href = 'booking.html';
+                } else {
+                    alert('Регистрацията е създадена. Потвърдете имейла си, преди да влезете.');
+                    window.location.href = 'login.html';
+                }
+            } catch (error) {
+                alert(window.getSafeAuthErrorMessage(error));
+            }
         });
     </script>
 </body>
