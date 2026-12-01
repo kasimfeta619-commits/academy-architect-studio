@@ -64,31 +64,36 @@
         }
 
         // 3. Функция за извличане на точните любими (спрямо това дали потребителят е влязъл или е анонимен)
-        function getGlobalFavorites() {
+        async function getGlobalFavorites() {
             try {
-                const userEmail = localStorage.getItem('loggedInUserEmail');
-                if (localStorage.getItem('isLoggedIn') === 'true' && userEmail) {
-                    return JSON.parse(localStorage.getItem(`favorites_${userEmail.trim().toLowerCase()}`) || '[]');
-                } else {
-                    return JSON.parse(localStorage.getItem('favoriteProjects') || '[]');
+                if (typeof window.getSupabaseClient !== 'function') {
+                    await new Promise((resolve, reject) => {
+                        const script = document.createElement('script');
+                        script.src = 'supabase-client.js';
+                        script.onload = resolve;
+                        script.onerror = () => reject(new Error('Could not load Supabase client.'));
+                        document.head.appendChild(script);
+                    });
                 }
-            } catch(e) {
-                return [];
+                const client = await window.getSupabaseClient();
+                const { data, error } = await client.auth.getSession();
+                if (error) throw error;
+                const userEmail = data.session?.user?.email?.trim().toLowerCase();
+                const favoritesKey = userEmail ? `favorites_${userEmail}` : 'favoriteProjects';
+                return JSON.parse(localStorage.getItem(favoritesKey) || '[]');
+            } catch (error) {
+                return JSON.parse(localStorage.getItem('favoriteProjects') || '[]');
             }
         }
 
         // 4. Актуализиране на брояча на любимите проекти във всички страници
-        function updateGlobalWishlistCount() {
-            const favs = getGlobalFavorites();
+        async function updateGlobalWishlistCount() {
+            const favorites = await getGlobalFavorites();
             const counterEl = document.getElementById('wishlistCount');
-            if (counterEl) {
-                counterEl.textContent = favs.length;
-            }
+            if (counterEl) counterEl.textContent = favorites.length;
         }
 
-        updateGlobalWishlistCount();
-
-        // Синхронизация при промяна в друго теле/таб на браузъра
-        window.addEventListener('storage', updateGlobalWishlistCount);
+        void updateGlobalWishlistCount();
+        window.addEventListener('storage', () => void updateGlobalWishlistCount());
     });
 })();

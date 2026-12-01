@@ -1,59 +1,65 @@
-function initAuthUI() {
-    const isLoggedIn = localStorage.getItem('isLoggedIn') === 'true' || localStorage.getItem('isUserLoggedIn') === 'true';
-    const isAdmin = localStorage.getItem('isAdmin') === 'true';
-    const userName = localStorage.getItem('userName') || (isAdmin ? 'Админ' : 'Профил');
+(() => {
+  const container = document.getElementById("navAuthContainer");
+  if (!container) return;
 
-    if (!isLoggedIn) return;
-
-    const authContainer = document.getElementById('navAuthContainer');
-    
-    // HTML структура за Иконата + Зелената онлайн точка + Името
-    const userProfileHTML = `
-        <a href="#" id="userProfileLink" title="${userName} (Онлайн)" style="display: inline-flex; align-items: center; gap: 8px; text-decoration: none; color: inherit; cursor: pointer;">
-            <span style="position: relative; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; background-color: #ebebeb; border-radius: 50%; flex-shrink: 0;">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="#1a1a1a">
-                    <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
-                </svg>
-                <span style="position: absolute; top: 1px; right: 1px; width: 9px; height: 9px; background-color: #2ecc71; border: 2px solid #ffffff; border-radius: 50%;"></span>
-            </span>
-            <span style="font-weight: 600; font-size: 0.85rem;">${userName}</span>
-        </a>
-    `;
-
-    if (authContainer) {
-        authContainer.innerHTML = userProfileHTML;
-    } else {
-        // Резервен вариант за страници, които нямат контейнер, а директен линк login.html
-        const loginLinks = document.querySelectorAll('a[href="login.html"], .btn-login');
-        loginLinks.forEach(link => {
-            link.removeAttribute('data-key');
-            link.removeAttribute('data-i18n');
-            link.outerHTML = userProfileHTML;
-        });
+  const render = async (user) => {
+    if (!user) {
+      container.innerHTML = '<a href="login.html" class="btn-login" data-key="nav-login">Login</a>';
+      return;
     }
 
-    // Слушател за изход при клик върху профила
-    document.addEventListener('click', function(e) {
-        const profileBtn = e.target.closest('#userProfileLink');
-        if (profileBtn) {
-            e.preventDefault();
-            if (confirm("Желаете ли да излезете от профила си?")) {
-                localStorage.removeItem('isLoggedIn');
-                localStorage.removeItem('isUserLoggedIn');
-                localStorage.removeItem('loggedInUserEmail');
-                localStorage.removeItem('userEmail');
-                localStorage.removeItem('userName');
-                localStorage.removeItem('isAdmin');
-                localStorage.removeItem('admin');
-                window.location.reload();
-            }
-        }
-    });
-}
+    let isAdmin = false;
+    try {
+      const client = await window.getSupabaseClient();
+      isAdmin = await window.getSupabaseAdminStatus(client, user.id);
+    } catch (error) {
+      console.error("Could not verify the account role.", error);
+    }
 
-// Задействане на логиката
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initAuthUI);
-} else {
-    initAuthUI();
-}
+    const lang = localStorage.getItem("siteLang") || "bg";
+    const labelKey = isAdmin ? "nav-admin" : "nav-profile";
+    const dictionaries = typeof translations !== "undefined" ? translations : window.translations;
+    const label = dictionaries?.[lang]?.[labelKey] || (isAdmin ? "Админ" : "Профил");
+    const link = document.createElement("a");
+    link.href = isAdmin ? "admin.html" : "login.html";
+    link.className = "user-profile-nav";
+    link.textContent = label;
+    link.setAttribute("aria-label", label);
+    container.replaceChildren(link);
+  };
+
+  const ensureClientScript = () => {
+    if (typeof window.getSupabaseClient === "function") return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "supabase-client.js";
+      script.onload = resolve;
+      script.onerror = () => reject(new Error("Could not load Supabase client."));
+      document.head.appendChild(script);
+    });
+  };
+
+  window.refreshSiteAuthUI = async () => {
+    await ensureClientScript();
+    const client = await window.getSupabaseClient();
+    const { data, error } = await client.auth.getSession();
+    if (error) throw error;
+    await render(data.session?.user || null);
+  };
+
+  (async () => {
+    try {
+      await ensureClientScript();
+      const client = await window.getSupabaseClient();
+      client.auth.onAuthStateChange((_event, session) => {
+        void render(session?.user || null);
+      });
+      const { data, error } = await client.auth.getSession();
+      if (error) throw error;
+      await render(data.session?.user || null);
+    } catch (error) {
+      console.error("Could not initialize sign-in state.", error);
+      container.innerHTML = '<a href="login.html" class="btn-login" data-key="nav-login">Login</a>';
+    }
+  })();
+})();

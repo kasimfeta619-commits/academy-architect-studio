@@ -15,7 +15,7 @@
         (function() {
             const savedTheme = localStorage.getItem('siteTheme');
             if (savedTheme === 'dark') {
-                document.body.classList.add('dark-mode');
+                document.addEventListener('DOMContentLoaded', () => document.body.classList.add('dark-mode'), { once: true });
             }
         })();
     </script>
@@ -328,6 +328,7 @@
 
     <!-- СКРИПТОВЕ -->
     <script src="translations.js"></script>
+    <script src="supabase-client.js"></script>
     <script>
         // Преводи за новите елементи
         if (typeof translations !== 'undefined') {
@@ -388,61 +389,7 @@
         }
 
         function updateNavAuthStatus() {
-            const container = document.getElementById('navAuthContainer');
-            if (!container) return;
-
-            const isUserLoggedIn = localStorage.getItem('isLoggedIn') === 'true' || 
-                                   localStorage.getItem('isUserLoggedIn') === 'true' || 
-                                   localStorage.getItem('currentUser') !== null;
-
-            if (isUserLoggedIn) {
-                const userRole = (localStorage.getItem('userRole') || localStorage.getItem('role') || '').toLowerCase();
-                const rawName = (localStorage.getItem('userName') || localStorage.getItem('username') || localStorage.getItem('currentUser') || '').toLowerCase();
-                
-                let parsedRole = '';
-                let parsedName = '';
-                try {
-                    const storedUser = JSON.parse(localStorage.getItem('currentUser') || localStorage.getItem('loggedUser') || '{}');
-                    if (storedUser && typeof storedUser === 'object') {
-                        parsedRole = (storedUser.role || storedUser.userRole || '').toLowerCase();
-                        parsedName = (storedUser.username || storedUser.name || storedUser.email || '').toLowerCase();
-                    }
-                } catch (e) {}
-
-                const isAdmin = userRole === 'admin' || 
-                                parsedRole === 'admin' || 
-                                rawName === 'admin' || 
-                                parsedName === 'admin' || 
-                                rawName.includes('admin@') || 
-                                parsedName.includes('admin@') || 
-                                localStorage.getItem('isAdmin') === 'true';
-
-                const labelKey = isAdmin ? 'nav-admin' : 'nav-profile';
-                const targetLink = isAdmin ? 'admin.html' : 'profile.html';
-
-                const currentLang = localStorage.getItem('siteLang') || 'bg';
-                let displayText = isAdmin ? 'Админ' : 'Профил';
-
-                if (typeof translations !== 'undefined' && translations[currentLang] && translations[currentLang][labelKey]) {
-                    displayText = translations[currentLang][labelKey];
-                }
-
-                container.innerHTML = `
-                    <a href="${targetLink}" class="user-profile-nav" title="${displayText}">
-                        <div class="user-avatar-badge">
-                            <svg width="20" height="20" viewBox="0 0 24 24">
-                                <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
-                            </svg>
-                            <span class="online-status-dot"></span>
-                        </div>
-                        <span class="profile-label-text" data-key="${labelKey}">${displayText}</span>
-                    </a>
-                `;
-            } else {
-                container.innerHTML = `
-                    <a href="login.html" class="btn-login" data-key="nav-login">Login</a>
-                `;
-            }
+            window.refreshSiteAuthUI?.();
         }
 
         // Работни часове през половин час от 09:00 до 17:00 ч.
@@ -497,48 +444,11 @@
             container.innerHTML = `<p style="color: #8c8275; font-size: 0.9rem; grid-column: 1 / -1;">Зареждане...</p>`;
 
             try {
-                // 1. Проверяваме обикновените резервации от клиенти
-                const snapshot = await db.collection('studioBookings').get();
-                let bookedTimes = [];
-
-                snapshot.forEach(doc => {
-                    const data = doc.data();
-                    if (data.datetime && data.datetime.startsWith(dateVal)) {
-                        const parts = data.datetime.split(' ');
-                        if (parts.length >= 2) {
-                            bookedTimes.push(parts[1].substring(0, 5));
-                        }
-                    }
-                });
-
-                // 2. Проверяваме дали целият ден е блокиран от администратора в колекцията 'blockedDays'
-                const blockedSnapshot = await db.collection('blockedDays').where('date', '==', dateVal).get();
-                let holidayReason = '';
-
-                if (!blockedSnapshot.empty) {
-                    blockedSnapshot.forEach(doc => {
-                        const bData = doc.data();
-                        if (bData.reason) {
-                            holidayReason = bData.reason;
-                        }
-                    });
-
-                    workingHours.forEach(hour => {
-                        if (!bookedTimes.includes(hour)) {
-                            bookedTimes.push(hour);
-                        }
-                    });
-                }
-
+                const client = await window.getSupabaseClient();
+                const { data, error } = await client.rpc('get_booked_slots', { target_date: dateVal });
+                if (error) throw error;
+                const bookedTimes = (data || []).map((row) => String(row.slot_time).slice(0, 5));
                 container.innerHTML = '';
-
-                // Показваме съобщението за причината при блокиран ден
-                if (!blockedSnapshot.empty && reasonBox) {
-                    reasonBox.style.display = 'block';
-                    const currentLang = localStorage.getItem('siteLang') || 'bg';
-                    const noticeText = currentLang === 'en' ? 'Selected date is closed: ' : 'Избраната дата е затворена: ';
-                    reasonBox.innerHTML = `<strong>⚠️ ${noticeText}</strong> ${holidayReason || (currentLang === 'en' ? 'Day off / Vacation' : 'Почивен ден / Отпуск')}`;
-                }
 
                 workingHours.forEach(hour => {
                     const isTaken = bookedTimes.includes(hour);
@@ -595,70 +505,60 @@
 
         async function handleTimeSlotBooking(e) {
             e.preventDefault();
-            const name = document.getElementById('slotClientName').value;
-            const phone = document.getElementById('slotClientPhone').value;
+            const name = document.getElementById('slotClientName').value.trim();
+            const phone = document.getElementById('slotClientPhone').value.trim();
             const dateVal = document.getElementById('bookingDate').value;
             const timeVal = document.getElementById('selectedTimeSlot').value;
-
             if (!dateVal || !timeVal) {
-                alert("Моля, изберете дата и свободен час с кликване!");
+                alert('Моля, изберете дата и свободен час с кликване!');
                 return;
             }
 
-            const fullDatetime = `${dateVal} ${timeVal}:00`;
-
-            const newBooking = {
-                name: name,
-                phone: phone,
-                service: 'Директен час (Консултация)',
-                datetime: fullDatetime,
-                createdAt: new Date().toISOString()
-            };
-
             try {
-                await db.collection('studioBookings').add(newBooking);
+                const client = await window.getSupabaseClient();
+                const { error } = await client.from('service_requests').insert({
+                    request_type: 'booking',
+                    name,
+                    phone,
+                    service_type: 'Директен час (Консултация)',
+                    appointment_at: window.toSofiaISOString(dateVal, timeVal),
+                });
+                if (error) throw error;
                 alert('Успешно запазихте своя час!');
                 document.getElementById('clientBookingForm').reset();
                 resetSlotsContainer();
                 document.getElementById('bookBtn').disabled = true;
-            } catch (err) {
-                let bookings = JSON.parse(localStorage.getItem('studioBookings') || '[]');
-                bookings.push(newBooking);
-                localStorage.setItem('studioBookings', JSON.stringify(bookings));
-                alert('Успешно запазихте своя час!');
-                document.getElementById('clientBookingForm').reset();
-                resetSlotsContainer();
-                document.getElementById('bookBtn').disabled = true;
+            } catch (error) {
+                console.error('Booking submission failed.', error);
+                alert('Часът не бе запазен. Възможно е друг клиент да го е избрал — обновете свободните часове и опитайте отново.');
+                await loadAvailableSlots();
             }
         }
 
         async function handleContactSubmit(e) {
             e.preventDefault();
-            
-            const name = document.getElementById('senderName').value;
-            const email = document.getElementById('senderEmail').value;
-            const phone = document.getElementById('senderPhone').value;
-            const inquiryType = document.getElementById('inquiryType').value;
-            const message = document.getElementById('senderMessage').value;
-
-            const newBooking = {
-                name: name,
-                email: email,
-                phone: phone,
-                service: inquiryType,
-                datetime: new Date().toLocaleString() + ' — ' + message
-            };
+            const name = document.getElementById('senderName').value.trim();
+            const email = document.getElementById('senderEmail').value.trim();
+            const phone = document.getElementById('senderPhone').value.trim();
+            const serviceType = document.getElementById('inquiryType').value;
+            const message = document.getElementById('senderMessage').value.trim();
 
             try {
-                await db.collection('studioBookings').add(newBooking);
+                const client = await window.getSupabaseClient();
+                const { error } = await client.from('service_requests').insert({
+                    request_type: 'contact',
+                    name,
+                    email,
+                    phone,
+                    service_type: serviceType,
+                    message,
+                });
+                if (error) throw error;
                 alert('Благодарим ви! Вашето запитване беше изпратено успешно.');
                 document.getElementById('contactForm').reset();
-            } catch (err) {
-                let bookings = JSON.parse(localStorage.getItem('studioBookings') || '[]');
-                bookings.push(newBooking);
-                localStorage.setItem('studioBookings', JSON.stringify(bookings));
-                alert('Благодарим ви! Вашето запитване беше изпратено успешно.');
-                document.getElementById('contactForm').reset();
+            } catch (error) {
+                console.error('Contact submission failed.', error);
+                alert('Запитването не бе изпратено. Проверете полетата и опитайте отново.');
             }
         }
 
@@ -717,6 +617,7 @@
             };
         }
 	</script>
+    <script src="auth.js"></script>
     <script src="support-widget.js"></script>
     <script src="global-wishlist.js"></script>
 </body>

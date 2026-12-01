@@ -6,6 +6,7 @@
     <title>Админ панел | Academy Architect Studio</title>
     <link rel="stylesheet" href="style.css">
     
+    <script src="supabase-client.js"></script>
     <!-- Firebase SDK Scripts -->
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
@@ -20,43 +21,44 @@
         (function() {
             const savedTheme = localStorage.getItem('siteTheme');
             if (savedTheme === 'dark') {
-                document.body.classList.add('dark-mode');
+                document.addEventListener('DOMContentLoaded', () => document.body.classList.add('dark-mode'), { once: true });
             }
         })();
 
-        (function() {
-            const isLoggedIn = localStorage.getItem('isLoggedIn');
-            const isAdmin = localStorage.getItem('isAdmin');
-
-            const userEmail = (
-                localStorage.getItem('loggedInUserEmail') ||
-                localStorage.getItem('userEmail') ||
-                localStorage.getItem('email') ||
-                ''
-            ).trim().toLowerCase();
-
-            const myAdminEmail = 'admin@architect.bg';
-
-            if (userEmail === myAdminEmail || isAdmin === 'true') {
-                localStorage.setItem('isLoggedIn', 'true');
-                localStorage.setItem('isAdmin', 'true');
-                return;
-            }
-
-            if (isLoggedIn !== 'true') {
-                alert('Моля, влезте в профила си, за да достъпите админ панела.');
-                window.location.href = 'login.html';
-                return;
-            }
-
-            alert('Достъпът е разрешен само за администратори!');
-            window.location.href = 'index.html';
-        })();
+        document.documentElement.style.visibility = 'hidden';
+        window.supabaseAdminAuthorization = new Promise((resolve) => {
+            document.addEventListener('DOMContentLoaded', async () => {
+                try {
+                    const client = await window.getSupabaseClient();
+                    const { data, error } = await client.auth.getUser();
+                    if (error || !data.user) {
+                        window.location.replace('login.html');
+                        resolve(false);
+                        return;
+                    }
+                    const isAdmin = await window.getSupabaseAdminStatus(client, data.user.id);
+                    if (!isAdmin) {
+                        window.location.replace('index.html');
+                        resolve(false);
+                        return;
+                    }
+                    const adminContainer = document.querySelector('.admin-container');
+                    if (adminContainer) adminContainer.style.display = 'block';
+                    document.body.dataset.adminAuthorized = 'true';
+                    document.documentElement.style.visibility = 'visible';
+                    resolve(true);
+                } catch (error) {
+                    console.error('Admin authorization could not be verified.', error);
+                    window.location.replace('login.html');
+                    resolve(false);
+                }
+            }, { once: true });
+        });
     </script>
 
     <style>
         body { background-color: var(--bg-color, #fbf9f4); color: var(--text-color, #1a1a1a); font-family: sans-serif; margin: 0; transition: background-color 0.3s, color 0.3s; }
-        .admin-container { padding: 30px 5%; max-width: 1100px; margin: 0 auto; min-height: 80vh; }
+        .admin-container { display: none; padding: 30px 5%; max-width: 1100px; margin: 0 auto; min-height: 80vh; }
         .back-home-link { display: inline-block; margin-bottom: 15px; color: #8c8275; text-decoration: none; font-size: 0.85rem; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; }
         .back-home-link:hover { color: var(--text-color, #1a1a1a); }
 
@@ -641,13 +643,18 @@
         const storage = firebase.storage();
 
         let adminAuthError = null;
-        const adminAuthReady = firebase.auth().currentUser
-            ? Promise.resolve(firebase.auth().currentUser)
-            : firebase.auth().signInAnonymously().then(({ user }) => user).catch((error) => {
+        const adminAuthReady = window.supabaseAdminAuthorization.then(async (authorized) => {
+            if (!authorized) return null;
+            if (firebase.auth().currentUser) return firebase.auth().currentUser;
+            try {
+                const { user } = await firebase.auth().signInAnonymously();
+                return user;
+            } catch (error) {
                 adminAuthError = error;
-                console.error("Auth error:", error);
+                console.error('Firebase admin storage authentication failed.', error);
                 return null;
-            });
+            }
+        });
 
         function getYouTubeEmbedUrl(url) {
             if (!url) return '';
@@ -752,13 +759,11 @@
             });
         }
 
-        function handleExit() {
-            if (confirm("Сигурни ли сте, че искате да излезете от админ панела?")) {
-                localStorage.removeItem('isLoggedIn');
-                localStorage.removeItem('isAdmin');
-                localStorage.removeItem('loggedInUserEmail');
-                window.location.href = 'index.html';
-            }
+        async function handleExit() {
+            if (!confirm('Сигурни ли сте, че искате да излезете от админ панела?')) return;
+            const client = await window.getSupabaseClient();
+            await client.auth.signOut();
+            window.location.href = 'index.html';
         }
 
         function toggleDarkMode() {
@@ -980,6 +985,7 @@
         window.existingHeroImageUrl = '';
 
         window.addEventListener('DOMContentLoaded', async () => {
+            if (!await window.supabaseAdminAuthorization) return;
             try {
                 const aboutDoc = await db.collection('siteSettings').doc('about').get();
                 if (aboutDoc.exists) {
@@ -1761,72 +1767,84 @@
             }
         }
 
-        // ЛОГИКА ЗА АВТОМАТИЧНО ТРИЕНЕ НА РЕЗЕРВАЦИИ СЛЕД 7 ДНИ
         async function renderAdminBookings() {
             const listContainer = document.getElementById('adminBookingsList');
             if (!listContainer) return;
-            
-            let bookings = [];
-            const now = new Date();
-            const sevenDaysAgoMs = 7 * 24 * 60 * 60 * 1000;
+            listContainer.replaceChildren();
 
             try {
-                const snapshot = await db.collection('studioBookings').get();
-                
-                for (const docSnap of snapshot.docs) {
-                    const b = docSnap.data();
-                    let shouldDelete = false;
+                const client = await window.getSupabaseClient();
+                const { data: requests, error } = await client
+                    .from('service_requests')
+                    .select('id, request_type, name, email, phone, service_type, message, appointment_at, status, created_at')
+                    .order('created_at', { ascending: false });
+                if (error) throw error;
 
-                    if (b.datetime) {
-                        try {
-                            const parsedDate = new Date(b.datetime.replace(' ', 'T'));
-                            if (!isNaN(parsedDate.getTime())) {
-                                const diff = now.getTime() - parsedDate.getTime();
-                                if (diff > sevenDaysAgoMs) {
-                                    shouldDelete = true;
-                                }
-                            }
-                        } catch (err) {}
-                    }
-
-                    if (shouldDelete) {
-                        await db.collection('studioBookings').doc(docSnap.id).delete();
-                    } else {
-                        bookings.push({ id: docSnap.id, ...b });
-                    }
+                if (!requests?.length) {
+                    const empty = document.createElement('p');
+                    empty.textContent = 'Все още няма нови запитвания.';
+                    listContainer.appendChild(empty);
+                    return;
                 }
-            } catch (err) {
-                console.error("Грешка при обработка на резервациите:", err);
-            }
-            
-            if (bookings.length === 0) {
-                listContainer.innerHTML = `<p style="color: #8c8275;">Все още няма активни резервации (миналите преди повече от 7 дни са изтрити автоматично).</p>`;
-                return;
-            }
 
-            listContainer.innerHTML = bookings.map((b) => {
-                return `
-                    <div class="booking-item-admin">
-                        <div>
-                            <strong style="font-size: 1.05rem; display: block; margin-bottom: 3px;">${b.name} (${b.phone})</strong>
-                            <div style="font-size: 0.8rem; color: #8c8275;">Услуга: ${b.service} | Дата и час: ${b.datetime}</div>
-                        </div>
-                        <div class="admin-btns">
-                            <button class="btn-delete" onclick="deleteBooking('${b.id}')">Изтрий</button>
-                        </div>
-                    </div>
-                `;
-            }).join('');
+                for (const request of requests) {
+                    const item = document.createElement('article');
+                    item.className = 'booking-item-admin';
+                    const details = document.createElement('div');
+                    const title = document.createElement('strong');
+                    title.textContent = `${request.name} (${request.phone})`;
+                    const description = document.createElement('p');
+                    description.textContent = `${request.request_type === 'booking' ? 'Резервация' : 'Запитване'} · ${request.service_type}${request.email ? ` · ${request.email}` : ''}`;
+                    const message = document.createElement('p');
+                    message.textContent = request.message || '';
+                    details.append(title, description, message);
+                    if (request.appointment_at) {
+                        const date = document.createElement('p');
+                        date.textContent = new Date(request.appointment_at).toLocaleString('bg-BG', { timeZone: 'Europe/Sofia' });
+                        details.appendChild(date);
+                    }
+
+                    const actions = document.createElement('div');
+                    actions.className = 'admin-btns';
+                    const status = document.createElement('select');
+                    status.setAttribute('aria-label', `Статус за ${request.name}`);
+                    for (const [value, label] of [['new', 'Ново'], ['contacted', 'Свързахме се'], ['closed', 'Приключено']]) {
+                        const option = document.createElement('option');
+                        option.value = value;
+                        option.textContent = label;
+                        status.appendChild(option);
+                    }
+                    status.value = request.status;
+                    status.addEventListener('change', async () => {
+                        const { error: updateError } = await client.from('service_requests').update({ status: status.value }).eq('id', request.id);
+                        if (updateError) alert('Статусът не бе актуализиран.');
+                    });
+                    const remove = document.createElement('button');
+                    remove.type = 'button';
+                    remove.className = 'btn-delete';
+                    remove.textContent = 'Изтрий';
+                    remove.addEventListener('click', () => deleteBooking(request.id));
+                    actions.append(status, remove);
+                    item.append(details, actions);
+                    listContainer.appendChild(item);
+                }
+            } catch (error) {
+                console.error('Could not load service requests.', error);
+                const failure = document.createElement('p');
+                failure.textContent = 'Запитванията не могат да бъдат заредени.';
+                listContainer.appendChild(failure);
+            }
         }
 
         async function deleteBooking(id) {
-            if (confirm("Сигурни ли сте, че искате да изтриете тази резервация?")) {
-                try {
-                    await db.collection('studioBookings').doc(id).delete();
-                    renderAdminBookings();
-                } catch (err) {
-                    alert("Грешка при изтриване: " + err.message);
-                }
+            if (!confirm('Сигурни ли сте, че искате да изтриете това запитване?')) return;
+            try {
+                const client = await window.getSupabaseClient();
+                const { error } = await client.from('service_requests').delete().eq('id', id);
+                if (error) throw error;
+                await renderAdminBookings();
+            } catch (error) {
+                alert('Запитването не бе изтрито.');
             }
         }
 
@@ -2150,59 +2168,45 @@
 
         async function downloadCalendar() {
             try {
-                const snapshot = await db.collection('studioBookings').get();
-                if (snapshot.empty) {
-                    alert("Няма намерени резервации за синхронизиране.");
+                const client = await window.getSupabaseClient();
+                const { data: bookings, error } = await client
+                    .from('service_requests')
+                    .select('id, name, phone, service_type, appointment_at')
+                    .eq('request_type', 'booking')
+                    .order('appointment_at');
+                if (error) throw error;
+                if (!bookings?.length) {
+                    alert('Няма намерени резервации за синхронизиране.');
                     return;
                 }
 
-                let icsContent = "BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//Academy Architect Studio//Booking Sync//BG\nCALSCALE:GREGORIAN\nMETHOD:PUBLISH\n";
-
-                snapshot.forEach(docSnap => {
-                    const b = docSnap.data();
-                    if (b.datetime) {
-                        try {
-                            const parts = b.datetime.split(' ');
-                            const dateClean = parts[0].replace(/-/g, '');
-                            const timeClean = parts[1] ? parts[1].substring(0, 5).replace(':', '') + '00' : '093000';
-                            
-                            const startTimestamp = `${dateClean}T${timeClean}`;
-
-                            let [hours, minutes] = parts[1].substring(0, 5).split(':').map(Number);
-                            minutes += 30;
-                            if (minutes >= 60) {
-                                hours += 1;
-                                minutes -= 60;
-                            }
-                            const endTimeStr = `${String(hours).padStart(2, '0')}${String(minutes).padStart(2, '0')}00`;
-                            const endTimestamp = `${dateClean}T${endTimeStr}`;
-
-                            icsContent += "BEGIN:VEVENT\n";
-                            icsContent += `UID:${docSnap.id}@architect-studio.bg\n`;
-                            icsContent += `SUMMARY:Консултация: ${b.name || 'Клиент'}\n`;
-                            icsContent += `DESCRIPTION:Услуга: ${b.service || 'Консултация'}\\nТелефон: ${b.phone || 'Няма телефон'}\n`;
-                            icsContent += `DTSTART:${startTimestamp}\n`;
-                            icsContent += `DTEND:${endTimestamp}\n`;
-                            icsContent += "END:VEVENT\n";
-                        } catch (err) {}
-                    }
-                });
-
-                icsContent += "END:VCALENDAR";
+                const escapeIcs = (value) => String(value || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+                let icsContent = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Academy Architect Studio//Booking Sync//BG\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\n';
+                for (const booking of bookings) {
+                    const start = new Date(booking.appointment_at);
+                    const end = new Date(start.getTime() + 30 * 60 * 1000);
+                    const formatUtc = (date) => date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+                    icsContent += 'BEGIN:VEVENT\r\n';
+                    icsContent += `UID:${booking.id}@architect-studio.bg\r\n`;
+                    icsContent += `SUMMARY:${escapeIcs(`Консултация: ${booking.name || 'Клиент'}`)}\r\n`;
+                    icsContent += `DESCRIPTION:${escapeIcs(`Услуга: ${booking.service_type || 'Консултация'}\\nТелефон: ${booking.phone || 'Няма телефон'}`)}\r\n`;
+                    icsContent += `DTSTART:${formatUtc(start)}\r\nDTEND:${formatUtc(end)}\r\nEND:VEVENT\r\n`;
+                }
+                icsContent += 'END:VCALENDAR';
 
                 const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
                 const url = window.URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = 'studio-consultations.ics';
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = 'studio-consultations.ics';
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
                 window.URL.revokeObjectURL(url);
-
-                alert("Календарът е генериран успешно!");
-            } catch (err) {
-                alert("Грешка при генериране: " + err.message);
+                alert('Календарът е генериран успешно!');
+            } catch (error) {
+                console.error('Could not create calendar export.', error);
+                alert('Календарът не бе генериран. Опитайте отново.');
             }
         }
 

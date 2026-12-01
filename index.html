@@ -22,7 +22,7 @@
         (function() {
             const savedTheme = localStorage.getItem('siteTheme');
             if (savedTheme === 'dark') {
-                document.body.classList.add('dark-mode');
+                document.addEventListener('DOMContentLoaded', () => document.body.classList.add('dark-mode'), { once: true });
             }
         })();
     </script>
@@ -206,34 +206,7 @@
         }
 
         function updateNavAuthStatus() {
-            const container = document.getElementById('navAuthContainer');
-            if (!container) return;
-
-            const isUserLoggedIn = localStorage.getItem('isLoggedIn') === 'true' || localStorage.getItem('isUserLoggedIn') === 'true';
-            const isAdmin = localStorage.getItem('isAdmin') === 'true';
-
-            if (isUserLoggedIn) {
-                const targetPage = isAdmin ? 'admin.html' : 'login.html';
-                const lang = localStorage.getItem('siteLang') || 'bg';
-                const labelKey = isAdmin ? 'nav-admin' : 'nav-profile';
-                const authLabel = translations[lang]?.[labelKey] || (isAdmin ? 'Админ' : 'Профил');
-                const authTitle = translations[lang]?.['nav-admin-title'] || 'Админ панел / Профил';
-                container.innerHTML = `
-                    <a href="${targetPage}" title="${authTitle}" style="display: flex; align-items: center; gap: 8px; text-decoration: none; color: inherit;">
-                        <div style="position: relative; display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; background: rgba(0,0,0,0.05); border-radius: 50%;">
-                            <svg viewBox="0 0 24 24" style="width: 20px; height: 20px; fill: currentColor;">
-                                <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
-                            </svg>
-                            <span style="position: absolute; top: 1px; right: 1px; width: 9px; height: 9px; background-color: #2ecc71; border: 2px solid var(--bg-color, #fff); border-radius: 50%;"></span>
-                        </div>
-                        <span style="font-weight: 600; font-size: 0.95rem; color: inherit;">${authLabel}</span>
-                    </a>
-                `;
-            } else {
-                container.innerHTML = `
-                    <a href="login.html" class="btn-login" data-key="nav-login">Login</a>
-                `;
-            }
+            window.refreshSiteAuthUI?.();
         }
 
         function configureHeroVideoPlayback(video) {
@@ -386,6 +359,7 @@
             }
         });
     </script>
+    <script src="auth.js"></script>
     <script src="support-widget.js"></script>
     <script src="global-wishlist.js"></script>
 </body>

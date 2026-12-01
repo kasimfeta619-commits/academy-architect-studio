@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Confirming your account | Academy Architect Studio</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="form-container" aria-live="polite">
+    <section class="form-box">
+      <h1>Confirming your account</h1>
+      <p id="callbackStatus">Please wait while your sign-in is verified.</p>
+      <a id="loginLink" href="login.html" hidden>Continue to sign in</a>
+    </section>
+  </main>
+  <script src="supabase-client.js"></script>
+  <script>
+    (async () => {
+      const status = document.getElementById('callbackStatus');
+      const loginLink = document.getElementById('loginLink');
+      try {
+        const client = await window.getSupabaseClient();
+        const { data, error } = await client.auth.getSession();
+        if (error || !data.session) throw error || new Error('No session returned.');
+        window.location.replace('login.html');
+      } catch (error) {
+        status.textContent = 'The confirmation link could not be verified or has expired. Please sign in again.';
+        loginLink.hidden = false;
+      }
+    })();
+  </script>
+</body>
+</html>

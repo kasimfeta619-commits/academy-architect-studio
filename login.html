@@ -9,7 +9,7 @@
         (function() {
             const savedTheme = localStorage.getItem('siteTheme');
             if (savedTheme === 'dark') {
-                document.body.classList.add('dark-mode');
+                document.addEventListener('DOMContentLoaded', () => document.body.classList.add('dark-mode'), { once: true });
             }
         })();
     </script>
@@ -141,7 +141,7 @@
                             </div>
                             <div class="form-group">
                                 <label>Парола</label>
-                                <input type="password" id="regPass" required placeholder="••••••••">
+                                <input type="password" id="regPass" minlength="8" autocomplete="new-password" required placeholder="••••••••">
                             </div>
                             <button type="submit" class="btn-submit">Създай профил</button>
                         </form>
@@ -170,47 +170,41 @@
         </div>
     </div>
 
+    <script src="supabase-client.js"></script>
     <script>
-        document.addEventListener("DOMContentLoaded", function() {
-            checkAuthStatus();
+        document.addEventListener("DOMContentLoaded", () => {
+            void checkAuthStatus().catch((error) => {
+                console.error('Could not initialize sign-in state.', error);
+            });
         });
 
-        function checkAuthStatus() {
-            const isLoggedIn = localStorage.getItem('isLoggedIn') === 'true';
-            const userEmail = localStorage.getItem('loggedInUserEmail');
-            const isAdmin = localStorage.getItem('isAdmin') === 'true';
-
-            if (isLoggedIn && userEmail) {
-                document.getElementById('loggedOutView').style.display = 'none';
-                document.getElementById('loggedInView').style.display = 'block';
-                document.getElementById('displayUserEmail').textContent = userEmail;
-
-                // Пресмятаме брой харесани проекти за този потребител
-                const userFavKey = `favorites_${userEmail.trim().toLowerCase()}`;
-                const userFavs = JSON.parse(localStorage.getItem(userFavKey) || '[]');
-                const favCountEl = document.getElementById('userFavCount');
-                if (favCountEl) favCountEl.textContent = userFavs.length;
-
-                const adminBtn = document.getElementById('adminPanelBtn');
-                if (isAdmin) {
-                    adminBtn.style.display = 'block';
-                } else {
-                    adminBtn.style.display = 'none';
-                }
-            } else {
-                document.getElementById('loggedOutView').style.display = 'block';
-                document.getElementById('loggedInView').style.display = 'none';
+        async function checkAuthStatus() {
+            const { data, error } = await (await window.getSupabaseClient()).auth.getSession();
+            if (error) throw error;
+            const user = data.session?.user;
+            const loggedOutView = document.getElementById('loggedOutView');
+            const loggedInView = document.getElementById('loggedInView');
+            if (!user) {
+                loggedOutView.style.display = 'block';
+                loggedInView.style.display = 'none';
+                return;
             }
+
+            const email = user.email || '';
+            const isAdmin = await window.getSupabaseAdminStatus(await window.getSupabaseClient(), user.id);
+            loggedOutView.style.display = 'none';
+            loggedInView.style.display = 'block';
+            document.getElementById('displayUserEmail').textContent = email;
+            const userFavKey = `favorites_${email.trim().toLowerCase()}`;
+            const userFavs = JSON.parse(localStorage.getItem(userFavKey) || '[]');
+            const favCountEl = document.getElementById('userFavCount');
+            if (favCountEl) favCountEl.textContent = userFavs.length;
+            document.getElementById('adminPanelBtn').style.display = isAdmin ? 'block' : 'none';
         }
 
         function switchLoginTab(tabId, btnElement) {
-            document.querySelectorAll('.form-section').forEach(section => {
-                section.classList.remove('active');
-            });
-            document.querySelectorAll('.login-tab').forEach(tab => {
-                tab.classList.remove('active');
-            });
-
+            document.querySelectorAll('.form-section').forEach(section => section.classList.remove('active'));
+            document.querySelectorAll('.login-tab').forEach(tab => tab.classList.remove('active'));
             document.getElementById(tabId).classList.add('active');
             btnElement.classList.add('active');
         }
@@ -220,73 +214,96 @@
             document.getElementById('registerFormContainer').style.display = isRegister ? 'block' : 'none';
         }
 
-        function handleUserLogin(e) {
-            e.preventDefault();
-            const email = document.getElementById('userEmail').value.trim().toLowerCase();
-            
-            localStorage.setItem('isLoggedIn', 'true');
-            localStorage.setItem('loggedInUserEmail', email);
-            localStorage.setItem('isAdmin', 'false');
-
-            // Синхронизираме анонимните любими проекти към потребителския профил при вход (ако има такива)
-            migrateAnonFavorites(email);
-
-            checkAuthStatus();
+        async function signIn(email, password) {
+            const client = await window.getSupabaseClient();
+            const { data, error } = await client.auth.signInWithPassword({ email, password });
+            if (error) throw error;
+            return { client, user: data.user };
         }
 
-        function handleUserRegister(e) {
+        async function handleUserLogin(e) {
+            e.preventDefault();
+            const button = e.submitter;
+            if (button) button.disabled = true;
+            try {
+                const email = document.getElementById('userEmail').value.trim().toLowerCase();
+                const password = document.getElementById('userPass').value;
+                const { user } = await signIn(email, password);
+                migrateAnonFavorites(email);
+                await checkAuthStatus();
+                const isAdmin = await window.getSupabaseAdminStatus(await window.getSupabaseClient(), user.id);
+                if (isAdmin) window.location.href = 'admin.html';
+            } catch (error) {
+                alert(window.getSafeAuthErrorMessage(error));
+            } finally {
+                if (button) button.disabled = false;
+            }
+        }
+
+        async function handleUserRegister(e) {
             e.preventDefault();
             const email = document.getElementById('regEmail').value.trim().toLowerCase();
-            
-            localStorage.setItem('isLoggedIn', 'true');
-            localStorage.setItem('loggedInUserEmail', email);
-            localStorage.setItem('isAdmin', 'false');
-
-            migrateAnonFavorites(email);
-
-            checkAuthStatus();
+            const password = document.getElementById('regPass').value;
+            const name = document.getElementById('regName')?.value.trim() || '';
+            if (password.length < 8) {
+                alert('Изберете парола с поне 8 символа.');
+                return;
+            }
+            try {
+                const client = await window.getSupabaseClient();
+                const { data, error } = await client.auth.signUp({
+                    email,
+                    password,
+                    options: {
+                        data: { full_name: name },
+                        emailRedirectTo: window.supabaseEmailRedirectTo,
+                    },
+                });
+                if (error) throw error;
+                migrateAnonFavorites(email);
+                if (data.session) {
+                    await checkAuthStatus();
+                } else {
+                    alert('Профилът е създаден. Проверете имейла си, за да потвърдите регистрацията.');
+                }
+            } catch (error) {
+                alert('Регистрацията не бе завършена. Проверете данните и опитайте отново.');
+            }
         }
 
-        // Помощна функция за прехвърляне на анонимно харесаните проекти към новия/входен профил
         function migrateAnonFavorites(email) {
             const anonFavs = JSON.parse(localStorage.getItem('favoriteProjects') || '[]');
-            if (anonFavs.length > 0) {
-                const userFavKey = `favorites_${email}`;
-                const existingUserFavs = JSON.parse(localStorage.getItem(userFavKey) || '[]');
-                
-                // Обединяваме ги без дубликати
-                const merged = Array.from(new Set([...existingUserFavs, ...anonFavs]));
-                localStorage.setItem(userFavKey, JSON.stringify(merged));
-                
-                // Изчистваме общите анонимни, за да ползваме персоналните
-                localStorage.removeItem('favoriteProjects');
-            }
+            if (anonFavs.length === 0) return;
+            const userFavKey = `favorites_${email.trim().toLowerCase()}`;
+            const existingUserFavs = JSON.parse(localStorage.getItem(userFavKey) || '[]');
+            localStorage.setItem(userFavKey, JSON.stringify(Array.from(new Set([...existingUserFavs, ...anonFavs]))));
+            localStorage.removeItem('favoriteProjects');
         }
 
-        function handleAdminLogin(e) {
+        async function handleAdminLogin(e) {
             e.preventDefault();
-            const email = document.getElementById('adminEmail').value.trim().toLowerCase();
-            const pass = document.getElementById('adminPass').value;
-
-            const ADMIN_EMAIL = "admin@architect.bg";
-            const ADMIN_PASS = "Arch#Studio2026!Secured";
-
-            if (email === ADMIN_EMAIL && pass === ADMIN_PASS) {
-                localStorage.setItem('isLoggedIn', 'true');
-                localStorage.setItem('loggedInUserEmail', email);
-                localStorage.setItem('isAdmin', 'true');
-
-                window.location.href = "admin.html";
-            } else {
-                alert("Грешен имейл или парола за администратор!");
+            const button = e.submitter;
+            if (button) button.disabled = true;
+            try {
+                const email = document.getElementById('adminEmail').value.trim().toLowerCase();
+                const password = document.getElementById('adminPass').value;
+                const { client, user } = await signIn(email, password);
+                if (!await window.getSupabaseAdminStatus(client, user.id)) {
+                    alert('Този профил няма администраторски права.');
+                    return;
+                }
+                window.location.href = 'admin.html';
+            } catch (error) {
+                alert(window.getSafeAuthErrorMessage(error));
+            } finally {
+                if (button) button.disabled = false;
             }
         }
 
-        function handleLogout() {
-            localStorage.removeItem('isLoggedIn');
-            localStorage.removeItem('loggedInUserEmail');
-            localStorage.removeItem('isAdmin');
-            checkAuthStatus();
+        async function handleLogout() {
+            const client = await window.getSupabaseClient();
+            await client.auth.signOut();
+            await checkAuthStatus();
         }
     </script>
     <script src="global-wishlist.js"></script>
