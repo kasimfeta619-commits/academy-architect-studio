@@ -244,20 +244,21 @@
             // Зареждане на динамичната Hero секция от Firebase
             try {
                 const heroDoc = await db.collection('siteSettings').doc('hero').get();
-                if (heroDoc.exists) {
-                    const heroData = heroDoc.data();
-                    const heroHeadingEl = document.querySelector('.hero-text-area h1');
-                    const heroDescriptionEl = document.querySelector('.hero-text-area > p');
-                    if (heroData.title && heroHeadingEl) {
+                window.HeroMedia?.applyHeroDocument(heroDoc, {
+                    onTitle: (title) => {
+                        const heroHeadingEl = document.querySelector('.hero-text-area h1');
+                        if (!heroHeadingEl) return;
                         heroHeadingEl.removeAttribute('data-key');
-                        heroHeadingEl.textContent = heroData.title;
-                    }
-                    if (heroData.subtitle && heroDescriptionEl) {
+                        heroHeadingEl.textContent = title;
+                    },
+                    onSubtitle: (subtitle) => {
+                        const heroDescriptionEl = document.querySelector('.hero-text-area > p');
+                        if (!heroDescriptionEl) return;
                         heroDescriptionEl.removeAttribute('data-key');
-                        heroDescriptionEl.textContent = heroData.subtitle;
-                    }
-                    renderHeroMedia(heroData);
-                }
+                        heroDescriptionEl.textContent = subtitle;
+                    },
+                    renderMedia: renderHeroMedia,
+                });
             } catch (err) {
                 console.error("Грешка при зареждане на Hero настройките от Firebase:", err);
             }

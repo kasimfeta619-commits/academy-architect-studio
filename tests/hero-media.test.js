@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const test = require('node:test');
-const { renderHeroMedia, resolveHeroMedia } = require('../hero-media.js');
+const { applyHeroDocument, renderHeroMedia, resolveHeroMedia } = require('../hero-media.js');
 
 function createFakeDom() {
     const document = {
@@ -201,4 +201,57 @@ test('homepage includes and initializes its static MP4 fallback video', () => {
     assert.ok(sourceMarkup.startsWith('<source src="https://'));
     assert.ok(sourceMarkup.includes('.mp4" type="video/mp4">'));
     assert.ok(homepage.includes('if (homeHeroVideo) configureHeroVideoPlayback(homeHeroVideo);'));
+});
+
+test('keeps the static fallback when the Firebase hero document is missing', () => {
+    const { container, document } = createFakeDom();
+    const fallbackVideo = { tagName: 'VIDEO' };
+    container.children = [fallbackVideo];
+    let dataReads = 0;
+    const callbackCalls = [];
+
+    const applied = applyHeroDocument({
+        exists: false,
+        data() {
+            dataReads += 1;
+            return { videoUrl: 'https://media.example.test/replacement.mp4' };
+        },
+    }, {
+        onTitle: (title) => callbackCalls.push(['title', title]),
+        onSubtitle: (subtitle) => callbackCalls.push(['subtitle', subtitle]),
+        renderMedia: (heroData) => {
+            callbackCalls.push(['media', heroData]);
+            renderHeroMedia(heroData, { container, document });
+        },
+    });
+
+    assert.equal(applied, false);
+    assert.equal(dataReads, 0);
+    assert.deepEqual(callbackCalls, []);
+    assert.deepEqual(container.children, [fallbackVideo]);
+});
+
+test('applies hero data when the Firebase document exists', () => {
+    const { container, document } = createFakeDom();
+    const heroData = {
+        title: 'New studio',
+        subtitle: 'A refreshed description',
+        mediaType: 'image',
+        mediaUrl: 'https://images.example.test/new-studio.jpg',
+    };
+    const updatedText = [];
+
+    const applied = applyHeroDocument({ exists: true, data: () => heroData }, {
+        onTitle: (title) => updatedText.push(['title', title]),
+        onSubtitle: (subtitle) => updatedText.push(['subtitle', subtitle]),
+        renderMedia: (data) => renderHeroMedia(data, { container, document }),
+    });
+
+    assert.equal(applied, true);
+    assert.deepEqual(updatedText, [
+        ['title', 'New studio'],
+        ['subtitle', 'A refreshed description'],
+    ]);
+    assert.equal(container.children[0].tagName, 'IMG');
+    assert.equal(container.children[0].src, 'https://images.example.test/new-studio.jpg');
 });

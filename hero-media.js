@@ -129,5 +129,17 @@
         return video;
     }
 
-    return { resolveHeroMedia, renderHeroMedia };
+    function applyHeroDocument(heroDocument, handlers = {}) {
+        if (!heroDocument?.exists || typeof heroDocument.data !== 'function') return false;
+
+        const heroData = heroDocument.data();
+        if (!heroData || typeof heroData !== 'object') return false;
+
+        if (heroData.title) handlers.onTitle?.(heroData.title);
+        if (heroData.subtitle) handlers.onSubtitle?.(heroData.subtitle);
+        handlers.renderMedia?.(heroData);
+        return true;
+    }
+
+    return { applyHeroDocument, resolveHeroMedia, renderHeroMedia };
 });
