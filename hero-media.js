@@ -72,5 +72,62 @@
         return { type: 'mp4', src: videoUrl.href, title };
     }
 
-    return { resolveHeroMedia };
+    function renderHeroMedia(heroData, options = {}) {
+        const {
+            container,
+            document,
+            prefersReducedMotion = false,
+            configureVideoPlayback = () => {},
+        } = options;
+        if (!container || !document) return null;
+
+        const media = resolveHeroMedia(heroData);
+        if (!media) return null;
+
+        if (media.type === 'image') {
+            const image = document.createElement('img');
+            image.src = media.src;
+            image.alt = media.title;
+            image.decoding = 'async';
+            container.replaceChildren(image);
+            return image;
+        }
+
+        if (media.type === 'youtube') {
+            const iframe = document.createElement('iframe');
+            const params = new URLSearchParams({ playsinline: '1', rel: '0' });
+            if (prefersReducedMotion) {
+                params.set('controls', '1');
+            } else {
+                params.set('autoplay', '1');
+                params.set('mute', '1');
+                params.set('loop', '1');
+                params.set('playlist', media.videoId);
+                params.set('controls', '0');
+            }
+            iframe.src = `https://www.youtube-nocookie.com/embed/${media.videoId}?${params.toString()}`;
+            iframe.title = `${media.title} – видео`;
+            iframe.allow = 'autoplay; encrypted-media; picture-in-picture';
+            iframe.allowFullscreen = true;
+            iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+            container.replaceChildren(iframe);
+            return iframe;
+        }
+
+        const video = document.createElement('video');
+        video.muted = true;
+        video.loop = true;
+        video.playsInline = true;
+        video.preload = 'metadata';
+        video.setAttribute('aria-label', `${media.title} – видео представяне`);
+        const source = document.createElement('source');
+        source.src = media.src;
+        source.type = 'video/mp4';
+        video.appendChild(source);
+        container.replaceChildren(video);
+        configureVideoPlayback(video);
+        return video;
+    }
+
+    return { resolveHeroMedia, renderHeroMedia };
 });

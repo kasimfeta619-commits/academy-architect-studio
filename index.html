@@ -229,46 +229,12 @@
         }
 
         function renderHeroMedia(heroData) {
-            const container = document.getElementById('heroMediaContainer');
-            const media = window.HeroMedia?.resolveHeroMedia(heroData);
-            if (!container || !media) return;
-
-            if (media.type === 'image') {
-                const image = document.createElement('img');
-                image.src = media.src;
-                image.alt = media.title;
-                image.decoding = 'async';
-                container.replaceChildren(image);
-                return;
-            }
-
-            if (media.type === 'youtube') {
-                const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-                const iframe = document.createElement('iframe');
-                const autoplayParams = prefersReducedMotion
-                    ? 'controls=1'
-                    : 'autoplay=1&mute=1&loop=1&playlist=' + encodeURIComponent(media.videoId) + '&controls=0';
-                iframe.src = `https://www.youtube-nocookie.com/embed/${media.videoId}?${autoplayParams}&playsinline=1&rel=0`;
-                iframe.title = `${media.title} – видео`;
-                iframe.allow = 'autoplay; encrypted-media; picture-in-picture';
-                iframe.allowFullscreen = true;
-                iframe.referrerPolicy = 'strict-origin-when-cross-origin';
-                container.replaceChildren(iframe);
-                return;
-            }
-
-            const video = document.createElement('video');
-            video.muted = true;
-            video.loop = true;
-            video.playsInline = true;
-            video.preload = 'metadata';
-            video.setAttribute('aria-label', `${media.title} – видео представяне`);
-            const source = document.createElement('source');
-            source.src = media.src;
-            source.type = 'video/mp4';
-            video.appendChild(source);
-            container.replaceChildren(video);
-            configureHeroVideoPlayback(video);
+            window.HeroMedia?.renderHeroMedia(heroData, {
+                container: document.getElementById('heroMediaContainer'),
+                document,
+                prefersReducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+                configureVideoPlayback: configureHeroVideoPlayback,
+            });
         }
 
         document.addEventListener("DOMContentLoaded", async function() {

@@ -1,6 +1,31 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { resolveHeroMedia } = require('../hero-media.js');
+const { renderHeroMedia, resolveHeroMedia } = require('../hero-media.js');
+
+function createFakeDom() {
+    const document = {
+        createElement(tagName) {
+            return {
+                tagName: tagName.toUpperCase(),
+                children: [],
+                attributes: {},
+                appendChild(child) {
+                    this.children.push(child);
+                },
+                setAttribute(name, value) {
+                    this.attributes[name] = value;
+                },
+            };
+        },
+    };
+    const container = {
+        children: [],
+        replaceChildren(...children) {
+            this.children = children;
+        },
+    };
+    return { container, document };
+}
 
 test('resolves a public HTTPS MP4 URL', () => {
     assert.deepEqual(
@@ -72,4 +97,84 @@ test('rejects unsafe image sources and empty settings', () => {
     assert.equal(resolveHeroMedia({ mediaType: 'image', mediaUrl: 'http://images.example.test/house.jpg' }), null);
     assert.equal(resolveHeroMedia({ mediaType: 'video', videoUrl: '' }), null);
     assert.equal(resolveHeroMedia(null), null);
+});
+
+test('renders images with descriptive alt text', () => {
+    const { container, document } = createFakeDom();
+    const image = renderHeroMedia(
+        { mediaType: 'image', mediaUrl: 'https://images.example.test/house.jpg', title: 'House exterior' },
+        { container, document },
+    );
+
+    assert.equal(image.tagName, 'IMG');
+    assert.equal(image.src, 'https://images.example.test/house.jpg');
+    assert.equal(image.alt, 'House exterior');
+    assert.equal(image.decoding, 'async');
+    assert.deepEqual(container.children, [image]);
+});
+
+test('renders MP4 video and configures playback', () => {
+    const { container, document } = createFakeDom();
+    const configuredVideos = [];
+    const video = renderHeroMedia(
+        { mediaType: 'video', videoUrl: 'https://media.example.test/house.mp4', title: 'House' },
+        { container, document, configureVideoPlayback: (element) => configuredVideos.push(element) },
+    );
+
+    assert.equal(video.tagName, 'VIDEO');
+    assert.equal(video.muted, true);
+    assert.equal(video.loop, true);
+    assert.equal(video.playsInline, true);
+    assert.equal(video.preload, 'metadata');
+    assert.equal(video.attributes['aria-label'], 'House – видео представяне');
+    assert.equal(video.children[0].tagName, 'SOURCE');
+    assert.equal(video.children[0].src, 'https://media.example.test/house.mp4');
+    assert.equal(video.children[0].type, 'video/mp4');
+    assert.deepEqual(configuredVideos, [video]);
+    assert.deepEqual(container.children, [video]);
+});
+
+test('renders YouTube in the privacy-enhanced embed with muted autoplay', () => {
+    const { container, document } = createFakeDom();
+    const iframe = renderHeroMedia(
+        { mediaType: 'video', videoUrl: 'https://youtu.be/dQw4w9WgXcQ', title: 'Studio tour' },
+        { container, document },
+    );
+    const embedUrl = new URL(iframe.src);
+
+    assert.equal(iframe.tagName, 'IFRAME');
+    assert.equal(embedUrl.hostname, 'www.youtube-nocookie.com');
+    assert.equal(embedUrl.pathname, '/embed/dQw4w9WgXcQ');
+    assert.equal(embedUrl.searchParams.get('autoplay'), '1');
+    assert.equal(embedUrl.searchParams.get('mute'), '1');
+    assert.equal(embedUrl.searchParams.get('loop'), '1');
+    assert.equal(embedUrl.searchParams.get('playlist'), 'dQw4w9WgXcQ');
+    assert.equal(iframe.title, 'Studio tour – видео');
+    assert.equal(iframe.allowFullscreen, true);
+    assert.equal(iframe.referrerPolicy, 'strict-origin-when-cross-origin');
+    assert.deepEqual(container.children, [iframe]);
+});
+
+test('disables YouTube autoplay when reduced motion is preferred', () => {
+    const { container, document } = createFakeDom();
+    const iframe = renderHeroMedia(
+        { mediaType: 'video', videoUrl: 'https://youtube.com/watch?v=dQw4w9WgXcQ' },
+        { container, document, prefersReducedMotion: true },
+    );
+    const embedUrl = new URL(iframe.src);
+
+    assert.equal(embedUrl.searchParams.get('controls'), '1');
+    assert.equal(embedUrl.searchParams.has('autoplay'), false);
+});
+
+test('leaves the current hero media in place for invalid settings', () => {
+    const { container, document } = createFakeDom();
+    const existingMedia = { tagName: 'VIDEO' };
+    container.children = [existingMedia];
+
+    assert.equal(
+        renderHeroMedia({ mediaType: 'video', videoUrl: 'javascript:alert(1)' }, { container, document }),
+        null,
+    );
+    assert.deepEqual(container.children, [existingMedia]);
 });
