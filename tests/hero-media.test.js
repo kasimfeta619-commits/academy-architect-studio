@@ -1,4 +1,6 @@
 const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
 const test = require('node:test');
 const { renderHeroMedia, resolveHeroMedia } = require('../hero-media.js');
 
@@ -177,4 +179,26 @@ test('leaves the current hero media in place for invalid settings', () => {
         null,
     );
     assert.deepEqual(container.children, [existingMedia]);
+});
+
+test('homepage includes and initializes its static MP4 fallback video', () => {
+    const homepage = readFileSync(join(__dirname, '..', 'index.html'), 'utf8');
+    const fallbackStart = homepage.indexOf('<video id="homeArchitectureVideo"');
+    const fallbackEnd = homepage.indexOf('</video>', fallbackStart);
+
+    assert.notEqual(fallbackStart, -1, 'expected a static homeArchitectureVideo fallback');
+    assert.notEqual(fallbackEnd, -1, 'expected the fallback video to be closed');
+    const fallbackMarkup = homepage.slice(fallbackStart, fallbackEnd + '</video>'.length);
+    const sourceStart = fallbackMarkup.indexOf('<source');
+    assert.notEqual(sourceStart, -1, 'expected the fallback to include a video source');
+    const sourceEnd = fallbackMarkup.indexOf('>', sourceStart);
+    assert.notEqual(sourceEnd, -1, 'expected the fallback video source tag to be complete');
+    const sourceMarkup = fallbackMarkup.slice(sourceStart, sourceEnd + 1);
+
+    assert.match(fallbackMarkup, /muted/);
+    assert.match(fallbackMarkup, /loop/);
+    assert.match(fallbackMarkup, /playsinline/);
+    assert.ok(sourceMarkup.startsWith('<source src="https://'));
+    assert.ok(sourceMarkup.includes('.mp4" type="video/mp4">'));
+    assert.ok(homepage.includes('if (homeHeroVideo) configureHeroVideoPlayback(homeHeroVideo);'));
 });
