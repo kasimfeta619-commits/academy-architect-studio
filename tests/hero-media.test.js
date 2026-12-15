@@ -255,3 +255,33 @@ test('applies hero data when the Firebase document exists', () => {
     assert.equal(container.children[0].tagName, 'IMG');
     assert.equal(container.children[0].src, 'https://images.example.test/new-studio.jpg');
 });
+
+test('rejects malformed Firebase hero payloads without calling handlers', () => {
+    const invalidPayloads = [null, undefined, 'invalid', 42, []];
+
+    for (const heroData of invalidPayloads) {
+        const calls = [];
+        const applied = applyHeroDocument({ exists: true, data: () => heroData }, {
+            onTitle: (title) => calls.push(['title', title]),
+            onSubtitle: (subtitle) => calls.push(['subtitle', subtitle]),
+            renderMedia: (data) => calls.push(['media', data]),
+        });
+
+        assert.equal(applied, false, `expected ${String(heroData)} to be rejected`);
+        assert.deepEqual(calls, []);
+    }
+});
+
+test('preserves the fallback for unsafe media in an existing Firebase hero document', () => {
+    const { container, document } = createFakeDom();
+    const fallbackVideo = { tagName: 'VIDEO' };
+    container.children = [fallbackVideo];
+    const heroData = { mediaType: 'video', videoUrl: 'javascript:alert(1)' };
+
+    const applied = applyHeroDocument({ exists: true, data: () => heroData }, {
+        renderMedia: (data) => renderHeroMedia(data, { container, document }),
+    });
+
+    assert.equal(applied, true);
+    assert.deepEqual(container.children, [fallbackVideo]);
+});

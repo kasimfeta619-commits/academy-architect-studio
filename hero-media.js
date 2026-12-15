@@ -133,7 +133,7 @@
         if (!heroDocument?.exists || typeof heroDocument.data !== 'function') return false;
 
         const heroData = heroDocument.data();
-        if (!heroData || typeof heroData !== 'object') return false;
+        if (!heroData || typeof heroData !== 'object' || Array.isArray(heroData)) return false;
 
         if (heroData.title) handlers.onTitle?.(heroData.title);
         if (heroData.subtitle) handlers.onSubtitle?.(heroData.subtitle);
