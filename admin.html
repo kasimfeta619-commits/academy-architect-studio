@@ -11,7 +11,6 @@
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-storage-compat.js"></script>
 
     <!-- Leaflet CSS & JS за интерактивната карта -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
@@ -285,7 +284,7 @@
 
         <div id="settingsTab" class="admin-section">
             <h3 style="margin-top: 0; font-weight: 400; font-size: 1.3rem; margin-bottom: 10px;">Общи настройки / Начален екран (Hero)</h3>
-            <p style="font-size: 0.85rem; color: #8c8275; margin-bottom: 25px;">Променяй заглавията и медията на началния екран. Снимките се записват в базата, а MP4 клиповете могат да се качват във Firebase Storage и да се гледат директно в сайта.</p>
+            <p style="font-size: 0.85rem; color: #8c8275; margin-bottom: 25px;">Променяй заглавията и медията на началния екран. Видеата се добавят с YouTube или публичен HTTPS линк; качване на видеофайл от компютъра не се поддържа.</p>
             <form id="settingsForm">
                 <div class="form-group"><label>Главно заглавие (Hero Title)</label><input type="text" id="siteHeroTitle" placeholder="напр. Архитектурно студио и дизайн"></div>
                 <div class="form-group"><label>Подзаглавие / Описание</label><textarea id="siteHeroSubtitle" style="height: 100px;" placeholder="напр. Създаваме пространства с характер..."></textarea></div>
@@ -295,16 +294,14 @@
                     <div class="form-group">
                         <label for="siteHeroMediaMode">Избери тип медия</label>
                         <select id="siteHeroMediaMode">
-                            <option value="video">Видео: MP4 от компютъра или публичен линк</option>
+                            <option value="video">Видео: YouTube или публичен линк</option>
                             <option value="image">Снимка от компютъра</option>
                         </select>
                     </div>
                     <div id="siteHeroVideoFields" class="form-group" style="margin-bottom: 0; display: block;">
-                        <label for="siteHeroVideoFile">Избери MP4 видео от компютъра (до 25 MB)</label>
-                        <input type="file" id="siteHeroVideoFile" accept="video/mp4,.mp4">
-                        <span style="display: block; font-size: 0.8rem; color: #8c8275; margin: 4px 0 12px;">Клипът се качва във Firebase Storage и се възпроизвежда в сайта. Нужно е Blaze billing; възможни са разходи за съхранение и гледания.</span>
-                        <label for="siteHeroVideoUrl">Или използвай YouTube / публичен MP4 линк</label>
+                        <label for="siteHeroVideoUrl">YouTube или публичен HTTPS MP4 линк</label>
                         <input type="url" id="siteHeroVideoUrl" placeholder="https://youtu.be/... или https://example.com/video.mp4">
+                        <span style="display: block; font-size: 0.8rem; color: #8c8275; margin-top: 4px;">Въведи публичен HTTPS линк. Видео файлът не се качва от компютъра.</span>
                         <span id="currentHeroVideoInfo" aria-live="polite" style="font-size: 0.8rem; color: #8c8275; margin-top: 4px;"></span>
                     </div>
                     <div id="siteHeroImageFields" class="form-group" style="margin-bottom: 0; display: none;">
@@ -513,14 +510,10 @@
                 <div id="mediaZone" class="project-form-zone">
                     <div style="background: #eadecc; padding: 15px; margin-bottom: 20px; border: 1px solid #d4c8b6;">
                         <h4 style="margin-top: 0; font-size: 0.9rem; text-transform: uppercase; color: #1a1a1a;">Видео презентация</h4>
-                        <div class="form-group">
-                            <label for="projectVideoFile">Избери MP4 видео от компютъра (до 25 MB)</label>
-                            <input type="file" id="projectVideoFile" accept="video/mp4,.mp4">
-                            <span style="display: block; font-size: 0.8rem; color: #8c8275; margin: 4px 0 12px;">Видеото се качва във Firebase Storage и се гледа в сайта. Нужно е Blaze billing; възможни са разходи според съхранението и гледанията.</span>
-                        </div>
                         <div class="form-group" style="margin-bottom: 0;">
-                            <label for="projectVideoUrl">Или постави YouTube / публичен HTTPS MP4 линк</label>
+                            <label for="projectVideoUrl">YouTube или публичен HTTPS MP4 линк</label>
                             <input type="url" id="projectVideoUrl" placeholder="https://youtu.be/... или https://example.com/project.mp4">
+                            <span style="display: block; font-size: 0.8rem; color: #8c8275; margin-top: 4px;">Въведи публичен HTTPS линк. Видео файлът не се качва от компютъра.</span>
                             <span id="currentVideoInfo" aria-live="polite" style="font-size: 0.8rem; color: #8c8275; margin-top: 4px;"></span>
                         </div>
                     </div>
@@ -630,7 +623,6 @@
             apiKey: "AIzaSyDeezhyddNjZyOeo9MyuwOuhXvFCCscUzg",
             authDomain: "architect-studio-1810c.firebaseapp.com",
             projectId: "architect-studio-1810c",
-            storageBucket: "architect-studio-1810c.firebasestorage.app",
             messagingSenderId: "1053914253758",
             appId: "1:1053914253758:web:97d9bc28ac5465730311ef",
             measurementId: "G-NN7GYSF55G"
@@ -640,7 +632,6 @@
             firebase.initializeApp(firebaseConfig);
         }
         const db = firebase.firestore();
-        const storage = firebase.storage();
 
         let adminAuthError = null;
         const adminAuthReady = window.supabaseAdminAuthorization.then(async (authorized) => {
@@ -651,7 +642,7 @@
                 return user;
             } catch (error) {
                 adminAuthError = error;
-                console.error('Firebase admin storage authentication failed.', error);
+                console.error('Firebase anonymous authentication failed.', error);
                 return null;
             }
         });
@@ -691,71 +682,6 @@
                         resolve(event.target.result);
                     };
                 };
-            });
-        }
-
-        const MAX_VIDEO_UPLOAD_SIZE = 25 * 1024 * 1024;
-
-        async function uploadVideoFile(file, folder, onProgress = () => {}) {
-            if (!file || !/\.mp4$/i.test(file.name) || (file.type && file.type !== 'video/mp4')) {
-                throw new Error('Избери видео във формат MP4.');
-            }
-            if (file.size > MAX_VIDEO_UPLOAD_SIZE) {
-                throw new Error('Размерът на видеото трябва да е до 25 MB.');
-            }
-
-            const user = await adminAuthReady;
-            if (!user) {
-                throw new Error('Firebase удостоверяването не е готово. Влез отново и опитай пак.');
-            }
-
-            const fileId = window.crypto?.randomUUID
-                ? window.crypto.randomUUID()
-                : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-            const uploadTask = storage.ref(`${folder}/${fileId}.mp4`).put(file, { contentType: 'video/mp4' });
-
-            return new Promise((resolve, reject) => {
-                let settled = false;
-                let lastBytesTransferred = 0;
-                let timeoutId;
-
-                const fail = (error) => {
-                    if (settled) return;
-                    settled = true;
-                    window.clearTimeout(timeoutId);
-                    reject(error);
-                };
-
-                const resetStallTimeout = () => {
-                    window.clearTimeout(timeoutId);
-                    timeoutId = window.setTimeout(() => {
-                        const error = new Error('Firebase Storage не е прехвърлил данни в продължение на 2 минути. Това не е ограничението от 25 MB. Провери Blaze billing, Storage bucket-а и Storage Rules; ако проблемът остане, провери връзката и опитай отново.');
-                        error.code = 'storage/upload-stalled';
-                        fail(error);
-                        uploadTask.cancel();
-                    }, 120000);
-                };
-
-                resetStallTimeout();
-                uploadTask.on('state_changed', (snapshot) => {
-                    if (snapshot.bytesTransferred > lastBytesTransferred) {
-                        lastBytesTransferred = snapshot.bytesTransferred;
-                        resetStallTimeout();
-                    }
-                    const progress = snapshot.totalBytes
-                        ? Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100)
-                        : 0;
-                    onProgress(progress);
-                }, (error) => {
-                    fail(new Error(`Firebase Storage отказа качването (код: ${error.code || 'неизвестен'}). Провери Blaze billing, Storage bucket-а и Storage Rules. ${error.message}`));
-                }, () => {
-                    window.clearTimeout(timeoutId);
-                    uploadTask.snapshot.ref.getDownloadURL().then((url) => {
-                        if (settled) return;
-                        settled = true;
-                        resolve(url);
-                    }).catch(fail);
-                });
             });
         }
 
@@ -1080,18 +1006,6 @@
         document.getElementById('siteHeroMediaMode').addEventListener('change', updateHeroMediaFields);
         updateHeroMediaFields();
 
-        document.getElementById('siteHeroVideoFile').addEventListener('change', (event) => {
-            if (event.target.files[0]) {
-                document.getElementById('currentHeroVideoInfo').textContent = 'MP4 клипът ще се качи при запазване.';
-            }
-        });
-
-        document.getElementById('projectVideoFile').addEventListener('change', (event) => {
-            if (event.target.files[0]) {
-                document.getElementById('currentVideoInfo').textContent = 'MP4 клипът ще се качи при запазване.';
-            }
-        });
-
         document.getElementById('siteHeroImageFile').addEventListener('change', (event) => {
             const file = event.target.files[0];
             if (file) {
@@ -1216,23 +1130,16 @@
                         : window.existingHeroImageUrl;
                     if (!mediaUrl) throw new Error('Избери снимка от компютъра.');
                 } else {
-                    const videoFile = document.getElementById('siteHeroVideoFile').files[0];
-                    if (videoFile) {
-                        mediaUrl = await uploadVideoFile(videoFile, 'hero-videos', (progress) => {
-                            loader.textContent = `Качване на началното видео: ${progress}%`;
-                        });
-                    } else {
-                        mediaUrl = document.getElementById('siteHeroVideoUrl').value.trim() || window.existingHeroVideoUrl;
-                        if (!mediaUrl) throw new Error('Избери MP4 видео или добави публичен видео линк.');
-                        const parsedVideoUrl = new URL(mediaUrl);
-                        if (parsedVideoUrl.protocol !== 'https:') {
-                            throw new Error('Видео линкът трябва да започва с https://.');
-                        }
-                        const videoHost = parsedVideoUrl.hostname.toLowerCase();
-                        const isYoutubeHost = videoHost === 'youtube.com' || videoHost.endsWith('.youtube.com') || videoHost === 'youtu.be';
-                        if (isYoutubeHost && !/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)[A-Za-z0-9_-]{11}/i.test(mediaUrl)) {
-                            throw new Error('Добави валиден публичен YouTube линк или HTTPS MP4 адрес.');
-                        }
+                    mediaUrl = document.getElementById('siteHeroVideoUrl').value.trim() || window.existingHeroVideoUrl;
+                    if (!mediaUrl) throw new Error('Добави YouTube линк или публичен HTTPS MP4 линк.');
+                    const parsedVideoUrl = new URL(mediaUrl);
+                    if (parsedVideoUrl.protocol !== 'https:') {
+                        throw new Error('Видео линкът трябва да започва с https://.');
+                    }
+                    const videoHost = parsedVideoUrl.hostname.toLowerCase();
+                    const isYoutubeHost = videoHost === 'youtube.com' || videoHost.endsWith('.youtube.com') || videoHost === 'youtu.be';
+                    if (isYoutubeHost && !/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)[A-Za-z0-9_-]{11}/i.test(mediaUrl)) {
+                        throw new Error('Добави валиден публичен YouTube линк или HTTPS MP4 адрес.');
                     }
                 }
 
@@ -1254,8 +1161,7 @@
                 } else {
                     window.existingHeroVideoUrl = mediaUrl;
                     document.getElementById('siteHeroVideoUrl').value = mediaUrl;
-                    document.getElementById('siteHeroVideoFile').value = '';
-                    document.getElementById('currentHeroVideoInfo').textContent = '✓ Видеото е запазено и ще се възпроизвежда в сайта.';
+                    document.getElementById('currentHeroVideoInfo').textContent = 'Видеото е запазено и ще се възпроизвежда в сайта.';
                 }
                 document.getElementById('settingsLoader').textContent = 'Подготовка на медията и запис... Моля, изчакайте.';
                 alert('Настройките на началния екран са успешно запазени.');
@@ -2222,14 +2128,9 @@
 
             try {
                 const projectVideoUrl = document.getElementById('projectVideoUrl').value.trim();
-                const projectVideoFile = document.getElementById('projectVideoFile').files[0];
                 let videoUrl = '';
                 let youtubeUrl = '';
-                if (projectVideoFile) {
-                    videoUrl = await uploadVideoFile(projectVideoFile, 'project-videos', (progress) => {
-                        loader.textContent = `Качване на видеото: ${progress}%`;
-                    });
-                } else if (projectVideoUrl) {
+                if (projectVideoUrl) {
                     const parsedVideoUrl = new URL(projectVideoUrl);
                     if (parsedVideoUrl.protocol !== 'https:') {
                         throw new Error('Видео линкът трябва да започва с https://.');

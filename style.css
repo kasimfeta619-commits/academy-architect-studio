@@ -214,7 +214,8 @@ body {
 }
 
 .hero-main-img img,
-.hero-main-img video {
+.hero-main-img video,
+.hero-main-img iframe {
     position: absolute;
     top: 0;
     left: 0;
@@ -222,6 +223,10 @@ body {
     height: 100%;
     object-fit: cover !important;
     display: block;
+}
+
+.hero-main-img iframe {
+    border: 0;
 }
 
 .latest-badge {

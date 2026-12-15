@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Детайли за проект | Academy Architect Studio</title>
     <link rel="stylesheet" href="style.css">
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
     
     <script>
         (function() {
@@ -126,8 +128,21 @@
     </footer>
 
     <!-- СВЪРЗВАНЕ С FIREBASE -->
-    <script type="module">
-        import { db, doc, getDoc, collection, getDocs } from './firebase-config.js';
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyDeezhyddNjZyOeo9MyuwOuhXvFCCscUzg",
+            authDomain: "architect-studio-1810c.firebaseapp.com",
+            projectId: "architect-studio-1810c",
+            storageBucket: "architect-studio-1810c.firebasestorage.app",
+            messagingSenderId: "1053914253758",
+            appId: "1:1053914253758:web:97d9bc28ac5465730311ef",
+            measurementId: "G-NN7GYSF55G"
+        };
+
+        if (!firebase.apps.length) {
+            firebase.initializeApp(firebaseConfig);
+        }
+        const db = firebase.firestore();
 
         async function loadProjectDetails() {
             const urlParams = new URLSearchParams(window.location.search);
@@ -136,7 +151,7 @@
 
             try {
                 // Извличане на всички проекти за падащото меню и евентуален автоматичен избор
-                const querySnapshot = await getDocs(collection(db, "projects"));
+                const querySnapshot = await db.collection("projects").get();
                 if (querySnapshot.empty) {
                     container.innerHTML = `<h2>Няма намерени проекти в базата данни.</h2>`;
                     return;
@@ -152,10 +167,9 @@
                     projectId = allProjects[0].id;
                 }
 
-                const docRef = doc(db, "projects", projectId);
-                const docSnap = await getDoc(docRef);
+                const docSnap = await db.collection("projects").doc(projectId).get();
 
-                if (docSnap.exists()) {
+                if (docSnap.exists) {
                     const p = docSnap.data();
                     const mainImgSrc = p.mainImage || (p.gallery && p.gallery[0]) || 'assets/main-graphic.png';
 
@@ -206,7 +220,7 @@
                             </div>
                             <div class="quick-switch-box">
                                 <span class="spec-label" style="margin:0;">Избери проект:</span>
-                                <select id="projectSelector" onchange="if(this.value) window.location.href='project_3.html?id=' + encodeURIComponent(this.value);">
+                                <select id="projectSelector" onchange="if(this.value) window.location.href='project.html?id=' + encodeURIComponent(this.value);">
                                     ${optionsHTML}
                                 </select>
                             </div>
