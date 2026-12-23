@@ -18,37 +18,54 @@ document.addEventListener('DOMContentLoaded', async function () {
     return window.toSofiaISOString(dateValue, timeValue);
   }
 
+  function escapeAttribute(value) {
+    return String(value ?? '').replace(/[&<>"']/g, (character) => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;',
+    })[character]);
+  }
+
   const translations = {
     bg: {
-      title: "Здравей! 📐✨",
-      message: "Аз съм твоят архитектурен асистент. Какво ще съградим заедно днес?",
-      opt1: "✨ Искам уникален проект",
-      opt2: "🧮 Трябва ми бърза цена (Калкулатор)",
-      opt3: "🤖 Искам да тествам AI Планера",
-      opt4: "📅 Запази час за консултация",
-      opt5: "Само разглеждам, благодаря ☕",
-      step1Title: "Стъпка 1 от 3: Избери имот",
-      sub1: "🏡 Семейна къща",
-      sub2: "🏢 Жилищен апартамент",
-      sub3: "💼 Офис / Бизнес площ",
+      title: "Здравей! Какво планираш?",
+      message: "Избери откъде да започнем — ще те насоча към следващата стъпка.",
+      opt1: "Индивидуален проект",
+      opt1Hint: "Къща, апартамент или офис",
+      opt2: "Ориентировъчна цена",
+      opt2Hint: "Бърза сметка за бюджета",
+      opt3: "AI планер",
+      opt3Hint: "Първа идея за разпределение",
+      opt4: "Запази консултация",
+      opt4Hint: "Избери дата и удобен час",
+      opt5: "Разглеждам засега",
+      step1Title: "Стъпка 1 от 3 · Тип имот",
+      sub1: "Семейна къща",
+      sub2: "Жилищен апартамент",
+      sub3: "Офис или бизнес площ",
       back: "← Назад",
-      step2Title: "Стъпка 2 от 3: Къде е имотът?",
-      loc1: "🏙️ София / Голям град",
-      loc2: "🌲 Извънградско / Планина",
-      loc3: "🌊 По морето",
-      step3Title: "Стъпка 3 от 3: Планиран старт",
-      time1: "🚀 В най-скоро време",
-      time2: "⏳ След 6 месеца или повече",
-      time3: "🔍 Само събирам идеи засега",
+      step2Title: "Стъпка 2 от 3 · Локация",
+      loc1: "София или голям град",
+      loc2: "Извънградско или планина",
+      loc3: "По морето",
+      step3Title: "Стъпка 3 от 3 · Срок",
+      time1: "В най-скоро време",
+      time2: "След 6 месеца или повече",
+      time3: "Засега събирам идеи",
       triggerText: "Консултант",
-      msgNo: "Разбрах! Разгледай спокойно портфолиото, а аз оставам на линия, ако размислиш. ☕",
-      msgEstimator: "Можеш да изчислиш ориентировъчна стойност за секунди в нашия ценови калкулатор.",
-      btnEstimator: "🧮 Към калкулатора",
-      msgAi: "Нашите иновативни AI алгоритми ще ти помогнат с първоначалното разпределение.",
-      btnAi: "🤖 Към AI Планера",
-      msgProject: "Супер! Нека преминем през 3 бързи стъпки. За какъв тип имот става въпрос?",
-      msgLoc: "Отлично! Къде ще се намира бъдещият обект?",
-      msgTime: "Кога планираш да стартираш проекта?",
+      triggerHint: "Идеи и записване",
+      brandLabel: "ACADEMY ARCHITECT STUDIO",
+      agentLabel: "Архитектурен помощник",
+      msgNo: "Разгледай спокойно проектите. Можеш да се върнеш към помощника по всяко време.",
+      msgEstimator: "Въведи основните параметри и получи начална оценка за бюджета.",
+      btnEstimator: "Отвори калкулатора",
+      msgAi: "Създай първоначална идея за разпределение с AI планера.",
+      btnAi: "Отвори AI планера",
+      msgProject: "Нека започнем с няколко кратки въпроса. За какъв тип имот е проектът?",
+      msgLoc: "Къде ще се намира бъдещият обект?",
+      msgTime: "Кога планираш да започнеш?",
       
       // Текстове за запазване на час
       msgBookingDate: "Избери дата за консултация с архитект:",
@@ -57,39 +74,46 @@ document.addEventListener('DOMContentLoaded', async function () {
       namePlaceholder: "Вашето име",
       phonePlaceholder: "Телефон за връзка (+359...)",
       confirmBookingBtn: "Запази часа сега",
-      msgBookingDone: "Успешно запази час! Данните са изпратени в системата и очакваме срещата ви. ☕",
+      msgBookingDone: "Часът е запазен успешно. Очакваме срещата ви.",
       btnHome: "Към началната страница"
     },
     en: {
-      title: "Hello! 📐✨",
-      message: "I am your architectural assistant. What shall we build together today?",
-      opt1: "✨ I want a unique project",
-      opt2: "🧮 I need a quick quote (Calculator)",
-      opt3: "🤖 I want to test the AI Planner",
-      opt4: "📅 Book a consultation",
-      opt5: "Just browsing, thanks ☕",
-      step1Title: "Step 1 of 3: Choose property",
-      sub1: "🏡 Family House",
-      sub2: "🏢 Apartment",
-      sub3: "💼 Office / Business Space",
+      title: "Hello! What are you planning?",
+      message: "Choose a starting point and I’ll guide you through the next step.",
+      opt1: "Custom architecture project",
+      opt1Hint: "House, apartment, or workplace",
+      opt2: "Project cost estimate",
+      opt2Hint: "A quick first budget check",
+      opt3: "AI space planner",
+      opt3Hint: "Explore an initial layout",
+      opt4: "Book a consultation",
+      opt4Hint: "Choose a date and time",
+      opt5: "Just browsing",
+      step1Title: "Step 1 of 3 · Property type",
+      sub1: "Family house",
+      sub2: "Residential apartment",
+      sub3: "Office or business space",
       back: "← Back",
-      step2Title: "Step 2 of 3: Where is the property?",
-      loc1: "🏙️ Sofia / Major City",
-      loc2: "🌲 Countryside / Mountain",
-      loc3: "🌊 By the Sea",
-      step3Title: "Step 3 of 3: Planned Start",
-      time1: "🚀 As soon as possible",
-      time2: "⏳ In 6 months or more",
-      time3: "🔍 Just gathering ideas for now",
+      step2Title: "Step 2 of 3 · Location",
+      loc1: "Sofia or major city",
+      loc2: "Countryside or mountain",
+      loc3: "By the sea",
+      step3Title: "Step 3 of 3 · Timeline",
+      time1: "As soon as possible",
+      time2: "In 6 months or more",
+      time3: "Just gathering ideas",
       triggerText: "Consultant",
-      msgNo: "Understood! Feel free to browse the portfolio, and I'll stay on standby if you change your mind. ☕",
-      msgEstimator: "You can calculate an estimated cost in seconds using our price calculator.",
-      btnEstimator: "🧮 To Calculator",
-      msgAi: "Our innovative AI algorithms will help you with the initial floor plan layout.",
-      btnAi: "🤖 To AI Planner",
-      msgProject: "Great! Let's go through 3 quick steps. What type of property is this for?",
-      msgLoc: "Excellent! Where will the future project be located?",
-      msgTime: "When are you planning to start the project?",
+      triggerHint: "Project ideas and bookings",
+      brandLabel: "ACADEMY ARCHITECT STUDIO",
+      agentLabel: "Architecture assistant",
+      msgNo: "Take your time exploring the projects. You can return to the assistant whenever you like.",
+      msgEstimator: "Enter a few project details to get an initial budget estimate.",
+      btnEstimator: "Open cost calculator",
+      msgAi: "Create an initial layout idea with the AI planner.",
+      btnAi: "Open AI planner",
+      msgProject: "Let’s start with a few quick questions. What type of property is this for?",
+      msgLoc: "Where will the project be located?",
+      msgTime: "When are you planning to start?",
       
       msgBookingDate: "Select a date for consultation with the architect:",
       msgBookingTime: "Select an available time slot:",
@@ -97,7 +121,7 @@ document.addEventListener('DOMContentLoaded', async function () {
       namePlaceholder: "Your Name",
       phonePlaceholder: "Phone Number (+359...)",
       confirmBookingBtn: "Book Slot Now",
-      msgBookingDone: "Appointment successfully booked! Sent to the system. We look forward to meeting you! ☕",
+      msgBookingDone: "Your consultation is booked. We look forward to meeting you.",
       btnHome: "To Homepage"
     }
   };
@@ -131,6 +155,18 @@ document.addEventListener('DOMContentLoaded', async function () {
     }
   }
 
+  function renderHomeAction(action, label, hint) {
+    return `
+      <button class="support-option" type="button" data-action="${action}">
+        <span class="support-option-copy">
+          <strong>${label}</strong>
+          <span>${hint}</span>
+        </span>
+        <span class="support-option-arrow" aria-hidden="true">↗</span>
+      </button>
+    `;
+  }
+
   async function renderWidgetContent() {
     const lang = getCurrentLang();
     const t = translations[lang];
@@ -141,19 +177,22 @@ document.addEventListener('DOMContentLoaded', async function () {
     if (currentView === 'home') {
       messageText = t.message;
       contentHTML = `
-        <div class="support-options" role="group" style="display: flex; flex-direction: column; gap: 8px;">
-          <button class="support-option" type="button" data-action="go-project">${t.opt1}</button>
-          <button class="support-option" type="button" data-action="go-estimator">${t.opt2}</button>
-          <button class="support-option" type="button" data-action="go-ai">${t.opt3}</button>
-          <button class="support-option" type="button" data-action="go-booking">${t.opt4}</button>
-          <button class="support-option support-option-muted" type="button" data-action="go-no">${t.opt5}</button>
+        <div class="support-options" role="group" aria-label="${t.agentLabel}">
+          ${renderHomeAction('go-project', t.opt1, t.opt1Hint)}
+          ${renderHomeAction('go-estimator', t.opt2, t.opt2Hint)}
+          ${renderHomeAction('go-ai', t.opt3, t.opt3Hint)}
+          ${renderHomeAction('go-booking', t.opt4, t.opt4Hint)}
+          <button class="support-option support-option-muted" type="button" data-action="go-no">
+            <span class="support-option-copy"><strong>${t.opt5}</strong></span>
+            <span class="support-option-arrow" aria-hidden="true">↗</span>
+          </button>
         </div>
       `;
     } else if (currentView === 'project-step1') {
       messageText = t.msgProject;
       contentHTML = `
-        <div role="group" style="display: flex; flex-direction: column; gap: 8px;">
-          <span style="font-size: 0.8rem; color: #8c8275; font-weight: 600; text-transform: uppercase;">${t.step1Title}</span>
+        <div class="support-choice-group" role="group">
+          <span class="support-step-label">${t.step1Title}</span>
           <button class="support-option" type="button" data-sub="house">${t.sub1}</button>
           <button class="support-option" type="button" data-sub="apartment">${t.sub2}</button>
           <button class="support-option" type="button" data-sub="office">${t.sub3}</button>
@@ -163,8 +202,8 @@ document.addEventListener('DOMContentLoaded', async function () {
     } else if (currentView === 'project-step2') {
       messageText = t.msgLoc;
       contentHTML = `
-        <div role="group" style="display: flex; flex-direction: column; gap: 8px;">
-          <span style="font-size: 0.8rem; color: #8c8275; font-weight: 600; text-transform: uppercase;">${t.step2Title}</span>
+        <div class="support-choice-group" role="group">
+          <span class="support-step-label">${t.step2Title}</span>
           <button class="support-option" type="button" data-loc="sofia">${t.loc1}</button>
           <button class="support-option" type="button" data-loc="nature">${t.loc2}</button>
           <button class="support-option" type="button" data-loc="sea">${t.loc3}</button>
@@ -174,8 +213,8 @@ document.addEventListener('DOMContentLoaded', async function () {
     } else if (currentView === 'project-step3') {
       messageText = t.msgTime;
       contentHTML = `
-        <div role="group" style="display: flex; flex-direction: column; gap: 8px;">
-          <span style="font-size: 0.8rem; color: #8c8275; font-weight: 600; text-transform: uppercase;">${t.step3Title}</span>
+        <div class="support-choice-group" role="group">
+          <span class="support-step-label">${t.step3Title}</span>
           <button class="support-option" type="button" data-time="soon">${t.time1}</button>
           <button class="support-option" type="button" data-time="later">${t.time2}</button>
           <button class="support-option" type="button" data-time="ideas">${t.time3}</button>
@@ -185,9 +224,12 @@ document.addEventListener('DOMContentLoaded', async function () {
     } else if (currentView === 'booking-date') {
       messageText = t.msgBookingDate;
       contentHTML = `
-        <div role="group" style="display: flex; flex-direction: column; gap: 8px;">
-          <input type="date" class="support-date-input" value="${clientData.date}" style="padding: 10px; border: 1px solid #eadecc; border-radius: 8px; font-size: 0.85rem; outline: none; background: #fff; color: #1a1a1a;">
-          <button class="support-next-date support-option" type="button" style="background: #1a1a1a !important; color: #fff !important; text-align: center;">${lang === 'en' ? 'Next: Select Time' : 'Напред: Избери час'}</button>
+        <div class="support-choice-group" role="group">
+          <label class="support-field">
+            <span>${lang === 'en' ? 'Consultation date' : 'Дата за консултация'}</span>
+            <input type="date" class="support-date-input" value="${escapeAttribute(clientData.date)}" aria-label="${lang === 'en' ? 'Consultation date' : 'Дата за консултация'}" required>
+          </label>
+          <button class="support-next-date support-option" type="button">${lang === 'en' ? 'Choose a time' : 'Избери час'}</button>
           <button class="support-option support-option-muted" type="button" data-action="back-home">${t.back}</button>
         </div>
       `;
@@ -196,12 +238,12 @@ document.addEventListener('DOMContentLoaded', async function () {
       let slotsHtml = '';
       workingHours.forEach(slot => {
         const isTaken = bookedSlotsForDate.includes(slot);
-        slotsHtml += `<button type="button" class="slot-pick-btn" data-slot="${slot}" style="padding: 6px; border-radius: 6px; border: 1px solid #eadecc; font-size: 0.75rem; font-weight: 600; cursor: ${isTaken ? 'not-allowed' : 'pointer'}; background: ${isTaken ? '#f2dede' : '#fff'}; color: ${isTaken ? '#a94442' : '#1a1a1a'};" ${isTaken ? 'disabled' : ''}>${slot}</button>`;
+        slotsHtml += `<button type="button" class="slot-pick-btn" data-slot="${slot}" ${isTaken ? 'disabled aria-label="' + slot + ' ' + (lang === 'en' ? 'unavailable' : 'зает') + '"' : ''}>${slot}</button>`;
       });
 
       contentHTML = `
-        <div role="group" style="display: flex; flex-direction: column; gap: 8px;">
-          <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; max-height: 140px; overflow-y: auto;">
+        <div class="support-choice-group" role="group">
+          <div class="support-slot-grid" role="group" aria-label="${lang === 'en' ? 'Available times' : 'Свободни часове'}">
             ${slotsHtml}
           </div>
           <button class="support-option support-option-muted" type="button" data-action="back-booking-date">${t.back}</button>
@@ -210,51 +252,66 @@ document.addEventListener('DOMContentLoaded', async function () {
     } else if (currentView === 'booking-details') {
       messageText = t.msgBookingDetails;
       contentHTML = `
-        <div role="group" style="display: flex; flex-direction: column; gap: 8px;">
-          <input type="text" placeholder="${t.namePlaceholder}" class="support-name-input" value="${clientData.name}" style="padding: 10px; border: 1px solid #eadecc; border-radius: 8px; font-size: 0.85rem; outline: none; background: #fff;">
-          <input type="tel" placeholder="${t.phonePlaceholder}" class="support-phone-input" value="${clientData.phone}" style="padding: 10px; border: 1px solid #eadecc; border-radius: 8px; font-size: 0.85rem; outline: none; background: #fff;">
-          <button class="support-confirm-booking support-option" type="button" style="background: #1a1a1a !important; color: #fff !important; text-align: center;">${t.confirmBookingBtn}</button>
+        <div class="support-choice-group" role="group">
+          <label class="support-field">
+            <span>${lang === 'en' ? 'Full name' : 'Име и фамилия'}</span>
+            <input type="text" placeholder="${t.namePlaceholder}" class="support-name-input" value="${escapeAttribute(clientData.name)}" autocomplete="name" required>
+          </label>
+          <label class="support-field">
+            <span>${lang === 'en' ? 'Phone number' : 'Телефон за връзка'}</span>
+            <input type="tel" placeholder="${t.phonePlaceholder}" class="support-phone-input" value="${escapeAttribute(clientData.phone)}" autocomplete="tel" required>
+          </label>
+          <button class="support-confirm-booking support-option" type="button">${t.confirmBookingBtn}</button>
           <button class="support-option support-option-muted" type="button" data-action="back-booking-time">${t.back}</button>
         </div>
       `;
     } else if (currentView === 'booking-done') {
       messageText = t.msgBookingDone;
       contentHTML = `
-        <a class="support-option" href="index.html" style="background: #1a1a1a !important; color: #fff !important; text-align: center; text-decoration: none;">${t.btnHome}</a>
+        <a class="support-option support-action" href="index.html">${t.btnHome}</a>
       `;
     } else if (currentView === 'msg-no') {
       messageText = t.msgNo;
-      contentHTML = `<button class="support-option support-option-muted" type="button" data-action="back-home">Начало</button>`;
+      contentHTML = `<button class="support-option support-option-muted" type="button" data-action="back-home">${lang === 'en' ? 'Home' : 'Начало'}</button>`;
     } else if (currentView === 'msg-estimator') {
       messageText = t.msgEstimator;
       contentHTML = `
-        <a class="support-option" href="estimator.html" style="background: #1a1a1a !important; color: #fff !important; text-align: center; text-decoration: none;">${t.btnEstimator}</a>
+        <a class="support-option support-action" href="estimator.html">${t.btnEstimator}</a>
         <button class="support-option support-option-muted" type="button" data-action="back-home">${t.back}</button>
       `;
     } else if (currentView === 'msg-ai') {
       messageText = t.msgAi;
       contentHTML = `
-        <a class="support-option" href="planner.html" style="background: #1a1a1a !important; color: #fff !important; text-align: center; text-decoration: none;">${t.btnAi}</a>
+        <a class="support-option support-action" href="planner.html">${t.btnAi}</a>
         <button class="support-option support-option-muted" type="button" data-action="back-home">${t.back}</button>
       `;
     }
 
-    widget.innerHTML = `
-      <div class="support-screen" role="status" aria-live="polite">
-        <button class="support-close" type="button" aria-label="Затвори">×</button>
+    const isOpen = !widget.classList.contains('is-collapsed');
 
-        <div class="support-screen-face" aria-hidden="true"><span>АС</span></div>
-        <div class="support-copy">
-          <strong>${t.title}</strong>
-          <span class="support-message">${messageText}</span>
+    widget.innerHTML = `
+      <div id="support-panel" class="support-screen" role="dialog" aria-modal="false" aria-labelledby="support-title">
+        <div class="support-header">
+          <span class="support-mark" aria-hidden="true">АС</span>
+          <div class="support-agent">
+            <span class="support-agent-label">${t.brandLabel}</span>
+            <strong>${t.agentLabel}</strong>
+          </div>
+          <button class="support-close" type="button" aria-label="${lang === 'en' ? 'Close assistant' : 'Затвори помощника'}">×</button>
         </div>
-        
-        ${contentHTML}
+        <div class="support-copy">
+          <strong id="support-title">${t.title}</strong>
+          <span class="support-message" role="status" aria-live="polite">${messageText}</span>
+        </div>
+        <div class="support-content">${contentHTML}</div>
       </div>
-      
-      <button class="support-trigger" type="button" aria-label="Отвори помощта">
-        <span class="support-trigger-dot" aria-hidden="true"></span>
-        <span class="support-trigger-text">${t.triggerText}</span>
+      <button class="support-trigger" type="button" aria-haspopup="dialog" aria-controls="support-panel" aria-expanded="${isOpen}" aria-label="${lang === 'en' ? 'Open the assistant' : 'Отвори помощника'}">
+        <span class="support-trigger-mark" aria-hidden="true">АС</span>
+        <span class="support-trigger-copy">
+          <strong>${t.triggerText}</strong>
+          <span>${t.triggerHint}</span>
+        </span>
+        <span class="support-trigger-arrow" aria-hidden="true">↗</span>
       </button>
     `;
 
@@ -264,16 +321,32 @@ document.addEventListener('DOMContentLoaded', async function () {
   await renderWidgetContent();
   document.body.appendChild(widget);
 
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !widget.classList.contains('is-collapsed')) {
+      widget.classList.add('is-collapsed');
+      widget.querySelector('.support-trigger')?.focus();
+      widget.querySelector('.support-trigger')?.setAttribute('aria-expanded', 'false');
+    }
+  });
+
   function attachListeners() {
     const closeBtn = widget.querySelector('.support-close');
     const triggerBtn = widget.querySelector('.support-trigger');
     const screenBody = widget.querySelector('.support-screen');
 
     if (closeBtn) {
-      closeBtn.onclick = () => widget.classList.add('is-collapsed');
+      closeBtn.onclick = () => {
+        widget.classList.add('is-collapsed');
+        triggerBtn?.setAttribute('aria-expanded', 'false');
+        triggerBtn?.focus();
+      };
     }
     if (triggerBtn) {
-      triggerBtn.onclick = () => widget.classList.remove('is-collapsed');
+      triggerBtn.onclick = () => {
+        widget.classList.remove('is-collapsed');
+        triggerBtn.setAttribute('aria-expanded', 'true');
+        closeBtn?.focus();
+      };
     }
 
     if (screenBody) {
