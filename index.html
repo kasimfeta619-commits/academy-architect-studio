@@ -174,6 +174,7 @@
     <!-- Leaflet JS -->
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="translations.js"></script>
+    <script src="hero-media.js"></script>
     <script>
         // Firebase конфигурация
         const firebaseConfig = {
@@ -227,6 +228,15 @@
             video.play().catch(() => {});
         }
 
+        function renderHeroMedia(heroData) {
+            window.HeroMedia?.renderHeroMedia(heroData, {
+                container: document.getElementById('heroMediaContainer'),
+                document,
+                prefersReducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+                configureVideoPlayback: configureHeroVideoPlayback,
+            });
+        }
+
         document.addEventListener("DOMContentLoaded", async function() {
             const homeHeroVideo = document.getElementById('homeArchitectureVideo');
             if (homeHeroVideo) configureHeroVideoPlayback(homeHeroVideo);
@@ -234,19 +244,21 @@
             // Зареждане на динамичната Hero секция от Firebase
             try {
                 const heroDoc = await db.collection('siteSettings').doc('hero').get();
-                if (heroDoc.exists) {
-                    const heroData = heroDoc.data();
-                    const heroHeadingEl = document.querySelector('.hero-text-area h1');
-                    const heroDescriptionEl = document.querySelector('.hero-text-area > p');
-                    if (heroData.title && heroHeadingEl) {
+                window.HeroMedia?.applyHeroDocument(heroDoc, {
+                    onTitle: (title) => {
+                        const heroHeadingEl = document.querySelector('.hero-text-area h1');
+                        if (!heroHeadingEl) return;
                         heroHeadingEl.removeAttribute('data-key');
-                        heroHeadingEl.textContent = heroData.title;
-                    }
-                    if (heroData.subtitle && heroDescriptionEl) {
+                        heroHeadingEl.textContent = title;
+                    },
+                    onSubtitle: (subtitle) => {
+                        const heroDescriptionEl = document.querySelector('.hero-text-area > p');
+                        if (!heroDescriptionEl) return;
                         heroDescriptionEl.removeAttribute('data-key');
-                        heroDescriptionEl.textContent = heroData.subtitle;
-                    }
-                }
+                        heroDescriptionEl.textContent = subtitle;
+                    },
+                    renderMedia: renderHeroMedia,
+                });
             } catch (err) {
                 console.error("Грешка при зареждане на Hero настройките от Firebase:", err);
             }
