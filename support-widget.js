@@ -38,8 +38,8 @@ document.addEventListener('DOMContentLoaded', async function () {
       opt2Hint: "Бърза сметка за бюджета",
       opt3: "AI планер",
       opt3Hint: "Първа идея за разпределение",
-      opt4: "Запази консултация",
-      opt4Hint: "Избери дата и удобен час",
+      quickBooking: "Запази час",
+      quickBookingHint: "Избери дата и свободен час",
       opt5: "Разглеждам засега",
       step1Title: "Стъпка 1 от 3 · Тип имот",
       sub1: "Семейна къща",
@@ -86,8 +86,8 @@ document.addEventListener('DOMContentLoaded', async function () {
       opt2Hint: "A quick first budget check",
       opt3: "AI space planner",
       opt3Hint: "Explore an initial layout",
-      opt4: "Book a consultation",
-      opt4Hint: "Choose a date and time",
+      quickBooking: "Book a consultation",
+      quickBookingHint: "Choose a date and available time",
       opt5: "Just browsing",
       step1Title: "Step 1 of 3 · Property type",
       sub1: "Family house",
@@ -177,11 +177,17 @@ document.addEventListener('DOMContentLoaded', async function () {
     if (currentView === 'home') {
       messageText = t.message;
       contentHTML = `
+        <button class="support-quick-booking" type="button" data-action="go-booking">
+          <span class="support-quick-booking-copy">
+            <strong>${t.quickBooking}</strong>
+            <span>${t.quickBookingHint}</span>
+          </span>
+          <span class="support-quick-booking-arrow" aria-hidden="true">↗</span>
+        </button>
         <div class="support-options" role="group" aria-label="${t.agentLabel}">
           ${renderHomeAction('go-project', t.opt1, t.opt1Hint)}
           ${renderHomeAction('go-estimator', t.opt2, t.opt2Hint)}
           ${renderHomeAction('go-ai', t.opt3, t.opt3Hint)}
-          ${renderHomeAction('go-booking', t.opt4, t.opt4Hint)}
           <button class="support-option support-option-muted" type="button" data-action="go-no">
             <span class="support-option-copy"><strong>${t.opt5}</strong></span>
             <span class="support-option-arrow" aria-hidden="true">↗</span>

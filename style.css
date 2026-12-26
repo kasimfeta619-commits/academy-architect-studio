@@ -660,6 +660,7 @@ body.dark-mode .support-widget {
 }
 
 .support-option:focus-visible,
+.support-quick-booking:focus-visible,
 .support-trigger:focus-visible,
 .support-close:focus-visible,
 .support-action:focus-visible,
@@ -668,6 +669,58 @@ body.dark-mode .support-widget {
 .support-field input:focus-visible {
     outline: 3px solid color-mix(in srgb, var(--support-accent) 42%, transparent);
     outline-offset: 2px;
+}
+
+.support-quick-booking {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    width: 100%;
+    min-height: 66px;
+    margin-bottom: 12px;
+    padding: 13px 16px;
+    color: var(--support-bg);
+    background: var(--support-ink);
+    border: 1px solid var(--support-ink);
+    border-radius: 16px;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: transform 160ms ease, background 160ms ease, border-color 160ms ease;
+}
+
+.support-quick-booking:hover {
+    background: var(--support-accent);
+    border-color: var(--support-accent);
+    transform: translateY(-1px);
+}
+
+.support-quick-booking:active {
+    transform: translateY(0) scale(0.99);
+}
+
+.support-quick-booking-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.support-quick-booking-copy strong {
+    font-size: 0.9rem;
+    font-weight: 700;
+}
+
+.support-quick-booking-copy > span {
+    color: var(--support-bg);
+    font-size: 0.76rem;
+    line-height: 1.4;
+    opacity: 0.84;
+}
+
+.support-quick-booking-arrow {
+    flex: 0 0 auto;
+    font-size: 1.15rem;
 }
 
 .support-option-copy {
@@ -852,6 +905,7 @@ body.dark-mode .support-widget {
 @media (prefers-reduced-motion: reduce) {
     .support-screen,
     .support-option,
+    .support-quick-booking,
     .support-trigger {
         transition: none;
     }
