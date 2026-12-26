@@ -260,8 +260,10 @@
             <h3 style="margin-top: 0; font-weight: 400; font-size: 1.3rem; margin-bottom: 10px;">Шаблон за страницата „За нас“</h3>
             <p style="font-size: 0.9rem; color: #8c8275; margin-bottom: 24px;">Редактирай основното съдържание, добавяй снимки и подреждай допълнителни секции от едно място.</p>
             <form id="aboutForm">
-                <div class="form-group"><label for="aboutTitle">Заглавие</label><input type="text" id="aboutTitle" placeholder="Кои сме ние"></div>
-                <div class="form-group"><label for="aboutDesc">Основен текст / Описание</label><textarea id="aboutDesc" style="height: 150px;" placeholder="Разкажи накратко за студиото и работата си."></textarea></div>
+                <div class="form-group"><label for="aboutTitle">Заглавие — български</label><input type="text" id="aboutTitle" placeholder="Кои сме ние"></div>
+                <div class="form-group"><label for="aboutTitleEn">Title — English</label><input type="text" id="aboutTitleEn" placeholder="Who we are"></div>
+                <div class="form-group"><label for="aboutDesc">Основен текст — български</label><textarea id="aboutDesc" style="height: 150px;" placeholder="Разкажи накратко за студиото и работата си."></textarea></div>
+                <div class="form-group"><label for="aboutDescEn">Description — English</label><textarea id="aboutDescEn" style="height: 150px;" placeholder="Tell visitors about the studio and your work."></textarea></div>
 
                 <div class="form-group">
                     <label for="aboutImageUrl">Основна снимка</label>
@@ -803,8 +805,10 @@
                 return field;
             };
 
-            addField('Заглавие на секцията', 'title', section.title);
-            addField('Текст', 'desc', section.desc, true);
+  addField('Заглавие на секцията — български', 'title', section.title);
+  addField('Заглавие на секцията — английски', 'titleEn', section.titleEn);
+  addField('Текст — български', 'desc', section.desc, true);
+  addField('Текст — английски', 'descEn', section.descEn, true);
 
             const imageLabel = document.createElement('label');
             imageLabel.className = 'about-editor-field';
@@ -917,7 +921,9 @@
                 if (aboutDoc.exists) {
                     const data = aboutDoc.data();
                     document.getElementById('aboutTitle').value = data.title || '';
+                    document.getElementById('aboutTitleEn').value = data.titleEn || '';
                     document.getElementById('aboutDesc').value = data.desc || '';
+                    document.getElementById('aboutDescEn').value = data.descEn || '';
                     window.existingAboutImageUrl = data.imageUrl || '';
                     document.getElementById('aboutImageUrl').value = window.existingAboutImageUrl;
                     showAboutImagePreview(document.getElementById('aboutImagePreview'), window.existingAboutImageUrl);
@@ -1082,14 +1088,18 @@
                     }
                     return {
                         title: card.querySelector('[data-section-field="title"]').value.trim(),
+                        titleEn: card.querySelector('[data-section-field="titleEn"]').value.trim(),
                         desc: card.querySelector('[data-section-field="desc"]').value.trim(),
+                        descEn: card.querySelector('[data-section-field="descEn"]').value.trim(),
                         imageUrl: sectionImageUrl
                     };
-                }))).filter((section) => section.title || section.desc || section.imageUrl);
+                }))).filter((section) => section.title || section.titleEn || section.desc || section.descEn || section.imageUrl);
 
                 const aboutData = {
                     title: document.getElementById('aboutTitle').value.trim(),
+                    titleEn: document.getElementById('aboutTitleEn').value.trim(),
                     desc: document.getElementById('aboutDesc').value.trim(),
+                    descEn: document.getElementById('aboutDescEn').value.trim(),
                     imageUrl,
                     sections
                 };
