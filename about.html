@@ -60,7 +60,7 @@
                 <!-- Банер за последен проект / акцент -->
                 <div style="position: absolute; bottom: 20px; left: 20px; background: #1a1a1a; color: #fff; padding: 12px 20px; border-radius: 8px; font-size: 0.85rem; text-align: left;">
                     <div style="color: #8c8275; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px;" data-key="admin-proj-fav">ПОСЛЕДЕН</div>
-                    <div style="font-weight: bold;">Проект „Минимализъм“</div>
+                    <div style="font-weight: bold;" data-key="badge-sub">Проект „Минимализъм“</div>
                 </div>
             </div>
 
@@ -182,15 +182,18 @@
         function applyAboutLanguage(language = localStorage.getItem('siteLang') || 'bg') {
             if (!publicAboutData) return;
             const isEnglish = language === 'en';
-            const title = isEnglish ? publicAboutData.titleEn : publicAboutData.title;
-            const desc = isEnglish ? publicAboutData.descEn : publicAboutData.desc;
+            const dictionary = translations[isEnglish ? 'en' : 'bg'];
+            const customTitle = isEnglish ? publicAboutData.titleEn : publicAboutData.title;
+            const customDesc = isEnglish ? publicAboutData.descEn : publicAboutData.desc;
+            const title = typeof customTitle === 'string' && customTitle.trim() ? customTitle : dictionary['about-title'];
+            const desc = typeof customDesc === 'string' && customDesc.trim() ? customDesc : dictionary['about-desc1'];
             const titleEl = document.getElementById('publicAboutTitle');
             const descEl = document.getElementById('publicAboutDesc');
             const defaultDescEl = document.getElementById('publicAboutDescDefault');
 
-            if (title && titleEl) titleEl.textContent = title;
-            if (desc && descEl) descEl.textContent = desc;
-            if (defaultDescEl) defaultDescEl.hidden = Boolean(desc);
+            if (titleEl) titleEl.textContent = title;
+            if (descEl) descEl.textContent = desc;
+            if (defaultDescEl) defaultDescEl.hidden = Boolean(typeof customDesc === 'string' && customDesc.trim());
 
             const sectionsContainer = document.getElementById('publicAboutSections');
             const sections = Array.isArray(publicAboutData.sections) ? publicAboutData.sections : [];
