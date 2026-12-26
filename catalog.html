@@ -392,11 +392,19 @@
                 <span class="filter-label" data-key="filter-cat-label">Категория:</span>
                 <button class="filter-btn cat-btn active" onclick="setCategoryFilter('all', this)" data-key="cat-all">Всички</button>
                 <button class="filter-btn cat-btn" onclick="setCategoryFilter('residential', this)" data-key="cat-residential">🏡 Жилищни</button>
+                <button class="filter-btn cat-btn" onclick="setCategoryFilter('single-family', this)" data-key="cat-single-family">🏠 Еднофамилни къщи</button>
                 <button class="filter-btn cat-btn" onclick="setCategoryFilter('multifamily', this)" data-key="cat-multifamily">🏢 Многофамилни</button>
                 <button class="filter-btn cat-btn" onclick="setCategoryFilter('commercial', this)" data-key="cat-commercial">🏬 Търговски</button>
                 <button class="filter-btn cat-btn" onclick="setCategoryFilter('interior', this)" data-key="cat-interior">🛋️ Интериорни</button>
-                <button class="filter-btn cat-btn" onclick="setCategoryFilter('public', this)" data-key="cat-public">🏛️ Обществени & Промишлени</button>
+                <button class="filter-btn cat-btn" onclick="setCategoryFilter('office', this)" data-key="cat-office">Офисни</button>
+                <button class="filter-btn cat-btn" onclick="setCategoryFilter('hospitality', this)" data-key="cat-hospitality">Хотели и ресторанти</button>
+                <button class="filter-btn cat-btn" onclick="setCategoryFilter('public', this)" data-key="cat-public">🏛️ Обществени</button>
+                <button class="filter-btn cat-btn" onclick="setCategoryFilter('industrial', this)" data-key="cat-industrial">Промишлени</button>
+                <button class="filter-btn cat-btn" onclick="setCategoryFilter('education', this)" data-key="cat-education">Образователни</button>
+                <button class="filter-btn cat-btn" onclick="setCategoryFilter('healthcare', this)" data-key="cat-healthcare">Здравни</button>
                 <button class="filter-btn cat-btn" onclick="setCategoryFilter('reconstruction', this)" data-key="cat-reconstruction">🛠️ Реконструкции</button>
+                <button class="filter-btn cat-btn" onclick="setCategoryFilter('landscape', this)" data-key="cat-landscape">Ландшафт</button>
+                <button class="filter-btn cat-btn" onclick="setCategoryFilter('urban', this)" data-key="cat-urban">Градска среда</button>
             </div>
             
             <div class="filter-row">
@@ -409,6 +417,11 @@
                 <button class="filter-btn sub-btn" onclick="setSubFilter('industrial', this)" data-key="sub-industrial">Индустриален</button>
                 <button class="filter-btn sub-btn" onclick="setSubFilter('bulgarian', this)" data-key="sub-bulgarian">Български</button>
                 <button class="filter-btn sub-btn" onclick="setSubFilter('mediterranean', this)" data-key="sub-mediterranean">Средиземноморски</button>
+                <button class="filter-btn sub-btn" onclick="setSubFilter('contemporary', this)" data-key="sub-contemporary">Съвременен</button>
+                <button class="filter-btn sub-btn" onclick="setSubFilter('neoclassical', this)" data-key="sub-neoclassical">Неокласически</button>
+                <button class="filter-btn sub-btn" onclick="setSubFilter('rustic', this)" data-key="sub-rustic">Рустикален</button>
+                <button class="filter-btn sub-btn" onclick="setSubFilter('art-deco', this)" data-key="sub-art-deco">Арт деко</button>
+                <button class="filter-btn sub-btn" onclick="setSubFilter('eco', this)" data-key="sub-eco">Еко устойчив</button>
                 
                 <div style="margin-left: auto;">
                     <button class="reset-link" onclick="resetFilters()" data-key="reset-filters">Изчисти филтрите</button>
@@ -639,38 +652,39 @@
                 
                 const matchesSearch = !searchText || title.includes(searchText) || idStr.includes(searchText) || styleStr.includes(searchText) || catStr.includes(searchText);
 
-                let matchesCat = true;
-                if (activeCategory !== 'all') {
-                    if (activeCategory === 'residential') {
-                        matchesCat = catStr.includes('residential') || catStr.includes('жилищ') || catStr.includes('house') || catStr.includes('къщ');
-                    } else if (activeCategory === 'multifamily') {
-                        matchesCat = catStr.includes('multifamily') || catStr.includes('многофамил') || catStr.includes('multi');
-                    } else if (activeCategory === 'commercial') {
-                        matchesCat = catStr.includes('commercial') || catStr.includes('търгов');
-                    } else if (activeCategory === 'interior') {
-                        matchesCat = catStr.includes('interior') || catStr.includes('интериор');
-                    } else if (activeCategory === 'public') {
-                        matchesCat = catStr.includes('commercial') || catStr.includes('industrial') || catStr.includes('обществени') || catStr.includes('промишлен');
-                    } else if (activeCategory === 'reconstruction') {
-                        matchesCat = catStr.includes('reconstruction') || catStr.includes('реконструкц');
-                    } else {
-                        matchesCat = catStr.includes(activeCategory);
-                    }
-                }
+                const categoryTerms = {
+                    residential: ['residential', 'housing', 'жилищ', 'house', 'къщ', 'single-family', 'single family', 'еднофамил', 'вила'],
+                    'single-family': ['single-family', 'single family', 'еднофамил', 'вила', 'къщ'],
+                    multifamily: ['multifamily', 'multi-family', 'многофамил'],
+                    commercial: ['commercial', 'търгов', 'retail'],
+                    interior: ['interior', 'интериор'],
+                    office: ['office', 'офис'],
+                    hospitality: ['hospitality', 'hotel', 'restaurant', 'хотел', 'ресторант', 'туриз'],
+                    public: ['public', 'обществен', 'commercial', 'търгов', 'industrial', 'индустриал', 'промишлен'],
+                    industrial: ['industrial', 'индустриал', 'промишлен', 'складов'],
+                    education: ['education', 'educational', 'образовател', 'училищ', 'университет'],
+                    healthcare: ['healthcare', 'medical', 'здравн', 'медицин', 'болниц'],
+                    reconstruction: ['reconstruction', 'renovation', 'реконструкц', 'реновац'],
+                    landscape: ['landscape', 'ландшафт', 'озеленяв'],
+                    urban: ['urban', 'градск', 'градоустрой']
+                };
+                const matchesCat = activeCategory === 'all' || (categoryTerms[activeCategory] || [activeCategory]).some(term => catStr.includes(term));
 
-                let matchesSub = true;
-                if (activeSubFilter !== 'all') {
-                    let subTerms = [activeSubFilter];
-                    if (activeSubFilter === 'classic') subTerms = ['класич', 'classic'];
-                    else if (activeSubFilter === 'minimalist') subTerms = ['минимал', 'minimalist', 'minimal'];
-                    else if (activeSubFilter === 'modern') subTerms = ['модерн', 'modern'];
-                    else if (activeSubFilter === 'scandinavian') subTerms = ['скандинав', 'scandinavian'];
-                    else if (activeSubFilter === 'industrial') subTerms = ['индустриал', 'industrial'];
-                    else if (activeSubFilter === 'bulgarian') subTerms = ['българ', 'bulgarian'];
-                    else if (activeSubFilter === 'mediterranean') subTerms = ['средиземномор', 'mediterranean'];
-
-                    matchesSub = subTerms.some(term => materialStr.includes(term) || styleStr.includes(term) || title.includes(term));
-                }
+                const styleTerms = {
+                    classic: ['класич', 'classic'],
+                    minimalist: ['минимал', 'minimalist', 'minimal'],
+                    modern: ['модерн', 'modern'],
+                    scandinavian: ['скандинав', 'scandinavian'],
+                    industrial: ['индустриал', 'industrial'],
+                    bulgarian: ['българ', 'bulgarian'],
+                    mediterranean: ['средиземномор', 'mediterranean'],
+                    contemporary: ['съвремен', 'contemporary'],
+                    neoclassical: ['неокласич', 'neoclassical'],
+                    rustic: ['рустик', 'rustic'],
+                    'art-deco': ['арт деко', 'art deco', 'art-deco'],
+                    eco: ['еко', 'устойчив', 'eco', 'sustainable']
+                };
+                const matchesSub = activeSubFilter === 'all' || (styleTerms[activeSubFilter] || [activeSubFilter]).some(term => materialStr.includes(term) || styleStr.includes(term) || title.includes(term));
 
                 return matchesSearch && matchesCat && matchesSub;
             });
@@ -686,22 +700,66 @@
 
             if (!container) return;
 
-            const dict = {
-                'en': {
-                    'residential': 'Residential',
-                    'жилищна': 'Residential',
-                    'къщи': 'House',
-                    'интериор': 'Interior Design',
-                    'обществени': 'Public & Industrial',
-                    'реконструкц': 'Reconstruction',
-                    'български': 'Bulgarian Style',
-                    'минималистичен': 'Minimalist',
-                    'модерен': 'Modern',
-                    'default': 'Architectural Project'
-                },
-                'bg': {
-                    'default': 'Архитектурен проект'
-                }
+            const categoryLabels = {
+                'single-family': { bg: 'Еднофамилни къщи', en: 'Single-family homes' },
+                residential: { bg: 'Жилищни проекти', en: 'Residential projects' },
+                multifamily: { bg: 'Многофамилни сгради', en: 'Multifamily buildings' },
+                commercial: { bg: 'Търговски обекти', en: 'Commercial spaces' },
+                interior: { bg: 'Интериорен дизайн', en: 'Interior design' },
+                office: { bg: 'Офисни сгради', en: 'Office buildings' },
+                hospitality: { bg: 'Хотели и ресторанти', en: 'Hotels & restaurants' },
+                public: { bg: 'Обществени сгради', en: 'Public buildings' },
+                industrial: { bg: 'Промишлени сгради', en: 'Industrial buildings' },
+                education: { bg: 'Образователни сгради', en: 'Educational buildings' },
+                healthcare: { bg: 'Здравни сгради', en: 'Healthcare buildings' },
+                reconstruction: { bg: 'Реконструкция и реновация', en: 'Reconstruction & renovation' },
+                landscape: { bg: 'Ландшафтен дизайн', en: 'Landscape design' },
+                urban: { bg: 'Градска среда', en: 'Urban design' }
+            };
+            const categoryAliases = {
+                residential: ['residential', 'жилищ', 'housing'],
+                'single-family': ['single-family', 'house', 'къщ', 'еднофамил', 'вила'],
+                multifamily: ['multifamily', 'многофамил'],
+                commercial: ['commercial', 'търгов', 'retail'],
+                interior: ['interior', 'интериор'],
+                office: ['office', 'офис'],
+                hospitality: ['hospitality', 'hotel', 'restaurant', 'хотел', 'ресторант', 'туриз'],
+                public: ['public', 'обществен', 'commercial', 'търгов'],
+                industrial: ['industrial', 'промишлен', 'складов', 'индустриал'],
+                education: ['education', 'educational', 'образовател', 'училищ', 'университет'],
+                healthcare: ['healthcare', 'medical', 'здравн', 'медицин', 'болниц'],
+                reconstruction: ['reconstruction', 'renovation', 'реконструкц', 'реновац'],
+                landscape: ['landscape', 'ландшафт', 'озеленяв'],
+                urban: ['urban', 'градск', 'градоустрой']
+            };
+            const styleLabels = {
+                classic: { bg: 'Класически', en: 'Classic' },
+                minimalist: { bg: 'Минималистичен', en: 'Minimalist' },
+                modern: { bg: 'Модерен', en: 'Modern' },
+                scandinavian: { bg: 'Скандинавски', en: 'Scandinavian' },
+                industrial: { bg: 'Индустриален', en: 'Industrial' },
+                bulgarian: { bg: 'Български', en: 'Bulgarian' },
+                mediterranean: { bg: 'Средиземноморски', en: 'Mediterranean' },
+                contemporary: { bg: 'Съвременен', en: 'Contemporary' },
+                neoclassical: { bg: 'Неокласически', en: 'Neoclassical' },
+                rustic: { bg: 'Рустикален', en: 'Rustic' },
+                'art deco': { bg: 'Арт деко', en: 'Art Deco' },
+                'art-deco': { bg: 'Арт деко', en: 'Art Deco' },
+                eco: { bg: 'Еко устойчив', en: 'Eco-friendly' }
+            };
+            const styleAliases = {
+                classic: ['класич'],
+                minimalist: ['минимал'],
+                modern: ['модерн'],
+                scandinavian: ['скандинав'],
+                industrial: ['индустриал'],
+                bulgarian: ['българ'],
+                mediterranean: ['средиземномор'],
+                contemporary: ['съвремен'],
+                neoclassical: ['неокласич'],
+                rustic: ['рустик'],
+                'art deco': ['арт деко'],
+                eco: ['еко', 'устойчив']
             };
 
             if (projectsList && projectsList.length > 0) {
@@ -720,16 +778,18 @@
                         mediaContent = `<img src="${imgSrc}" alt="${p.title || 'Project'}" onerror="this.src='https://placehold.co/600x400?text=Image'">`;
                     }
 
-                    let rawStyle = p.style || p.category || p.mainCategory || '';
-                    let displayStyle = rawStyle;
-                    
-                    if (currentLang === 'en') {
-                        let lower = rawStyle.toLowerCase();
-                        let translated = Object.keys(dict.en).find(k => lower.includes(k));
-                        displayStyle = translated ? dict.en[translated] : (rawStyle || dict.en['default']);
-                    } else {
-                        displayStyle = rawStyle || dict.bg['default'];
-                    }
+                    const language = currentLang === 'en' ? 'en' : 'bg';
+                    const rawStyle = String(p.style || '').trim();
+                    const rawCategory = String(p.mainCategory || p.category || '').trim();
+                    const styleKey = rawStyle.toLowerCase().replace(/[_-]/g, ' ');
+                    const categoryKey = rawCategory.toLowerCase();
+                    const styleAliasKey = Object.entries(styleAliases).find(([, aliases]) => aliases.some(alias => styleKey.includes(alias)))?.[0];
+                    const categoryAliasKey = Object.entries(categoryAliases).find(([, aliases]) => aliases.some(alias => categoryKey.includes(alias)))?.[0];
+                    const translatedStyle = styleLabels[styleKey] || styleLabels[styleAliasKey];
+                    const translatedCategory = categoryLabels[categoryKey] || categoryLabels[categoryAliasKey];
+                    const displayStyle = rawStyle
+                        ? (translatedStyle ? translatedStyle[language] : rawStyle)
+                        : (translatedCategory ? translatedCategory[language] : (rawCategory || (language === 'en' ? 'Architectural project' : 'Архитектурен проект')));
 
                     return `
                         <a href="project-detail.html?id=${projectId}" class="project-card">
