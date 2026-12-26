@@ -127,11 +127,8 @@ document.addEventListener('DOMContentLoaded', async function () {
   };
 
   function getCurrentLang() {
-    const activeLangBtn = document.querySelector('.lang-btn.active');
-    if (activeLangBtn && activeLangBtn.textContent.toLowerCase().includes('en')) {
-      return 'en';
-    }
-    return localStorage.getItem('siteLang') || 'bg';
+    const language = localStorage.getItem('siteLang');
+    return language === 'en' ? 'en' : 'bg';
   }
 
   const widget = document.createElement('aside');
@@ -320,6 +317,11 @@ document.addEventListener('DOMContentLoaded', async function () {
 
   await renderWidgetContent();
   document.body.appendChild(widget);
+  window.addEventListener('site-language-change', async () => {
+    const wasOpen = !widget.classList.contains('is-collapsed');
+    await renderWidgetContent();
+    widget.querySelector(wasOpen ? '.support-close' : '.support-trigger')?.focus();
+  });
 
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && !widget.classList.contains('is-collapsed')) {

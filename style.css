@@ -954,6 +954,19 @@ body.dark-mode .support-widget {
         width: min(390px, calc(100vw - 32px));
         max-height: min(640px, calc(100dvh - 100px));
         padding: 18px;
+        border-radius: 22px;
+    }
+
+    .support-trigger {
+        min-width: 0;
+        min-height: 58px;
+        padding: 7px 12px 7px 8px;
+        border-radius: 16px;
+    }
+
+    .support-trigger-mark {
+        width: 42px;
+        height: 42px;
     }
 }
 

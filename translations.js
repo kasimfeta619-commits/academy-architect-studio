@@ -415,6 +415,7 @@ function setLanguage(lang) {
     }
 
     loadAdminContacts();
+    window.dispatchEvent(new CustomEvent('site-language-change', { detail: { language: lang } }));
 }
 
 function loadAdminContacts() {

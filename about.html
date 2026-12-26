@@ -167,6 +167,71 @@
             document.getElementById('nav-links').classList.toggle('mobile-open');
         };
 
+        let publicAboutData = null;
+        const legacyEnglishSections = {
+            'ЗАЩО НАС': {
+                title: 'Why Choose Us',
+                description: 'Working with us means personal attention, professionalism, and a commitment to the agreed project schedule.'
+            },
+            'КАКВО ПРЕДЛАГАМЕ': {
+                title: 'What We Offer',
+                description: 'Our portfolio spans urban planning, architecture, and interior design. Regardless of scale, we aim to deliver a high-quality result that satisfies both the client and our team.'
+            }
+        };
+
+        function applyAboutLanguage(language = localStorage.getItem('siteLang') || 'bg') {
+            if (!publicAboutData) return;
+            const isEnglish = language === 'en';
+            const title = isEnglish ? publicAboutData.titleEn : publicAboutData.title;
+            const desc = isEnglish ? publicAboutData.descEn : publicAboutData.desc;
+            const titleEl = document.getElementById('publicAboutTitle');
+            const descEl = document.getElementById('publicAboutDesc');
+            const defaultDescEl = document.getElementById('publicAboutDescDefault');
+
+            if (title && titleEl) titleEl.textContent = title;
+            if (desc && descEl) descEl.textContent = desc;
+            if (defaultDescEl) defaultDescEl.hidden = Boolean(desc);
+
+            const sectionsContainer = document.getElementById('publicAboutSections');
+            const sections = Array.isArray(publicAboutData.sections) ? publicAboutData.sections : [];
+            if (!sectionsContainer) return;
+            const sectionElements = sections.map((section, index) => {
+                const sectionEl = document.createElement('section');
+                const legacyTranslation = legacyEnglishSections[section.title] || {};
+                const sectionTitle = isEnglish ? (section.titleEn || legacyTranslation.title || section.title) : section.title;
+                const sectionDesc = isEnglish ? (section.descEn || legacyTranslation.description || section.desc) : section.desc;
+                sectionEl.className = `about-extra-section${section.imageUrl ? ' has-image' : ''}`;
+                if (index % 2 === 1) sectionEl.classList.add('is-reversed');
+
+                if (section.imageUrl) {
+                    const image = document.createElement('img');
+                    image.src = section.imageUrl;
+                    image.alt = sectionTitle || (isEnglish ? 'About section image' : 'Снимка към секцията За нас');
+                    image.loading = 'lazy';
+                    sectionEl.appendChild(image);
+                }
+
+                const content = document.createElement('div');
+                content.className = 'about-extra-content';
+                if (sectionTitle) {
+                    const heading = document.createElement('h2');
+                    heading.textContent = sectionTitle;
+                    content.appendChild(heading);
+                }
+                if (sectionDesc) {
+                    const paragraph = document.createElement('p');
+                    paragraph.textContent = sectionDesc;
+                    content.appendChild(paragraph);
+                }
+                sectionEl.appendChild(content);
+                return sectionEl;
+            });
+            sectionsContainer.replaceChildren(...sectionElements);
+            sectionsContainer.hidden = sections.length === 0;
+        }
+
+        window.addEventListener('site-language-change', (event) => applyAboutLanguage(event.detail?.language));
+
         document.addEventListener("DOMContentLoaded", async function() {
             const savedTheme = localStorage.getItem('siteTheme');
             if (savedTheme === 'dark') {
@@ -186,19 +251,8 @@
                 const aboutSnap = await getDoc(doc(dbInstance, "siteSettings", "about"));
                 if (aboutSnap.exists()) {
                     const aboutData = aboutSnap.data();
-                    const titleEl = document.getElementById('publicAboutTitle');
-                    const descEl = document.getElementById('publicAboutDesc');
-                    const defaultDescEl = document.getElementById('publicAboutDescDefault');
-
-                    if (aboutData.title && titleEl) {
-                        titleEl.removeAttribute('data-key');
-                        titleEl.textContent = aboutData.title;
-                    }
-                    if (aboutData.desc && descEl) {
-                        descEl.removeAttribute('data-key');
-                        descEl.textContent = aboutData.desc;
-                        if (defaultDescEl) defaultDescEl.hidden = true;
-                    }
+                    publicAboutData = aboutData;
+                    applyAboutLanguage();
 
                     const aboutImage = document.getElementById('publicAboutImage');
                     if (aboutData.imageUrl && aboutImage) {
@@ -206,40 +260,6 @@
                         aboutImage.alt = aboutData.title || 'Academy Architect Studio';
                     }
 
-                    const sectionsContainer = document.getElementById('publicAboutSections');
-                    const sections = Array.isArray(aboutData.sections) ? aboutData.sections : [];
-                    if (sectionsContainer && sections.length) {
-                        const sectionElements = sections.map((section, index) => {
-                            const sectionEl = document.createElement('section');
-                            sectionEl.className = `about-extra-section${section.imageUrl ? ' has-image' : ''}`;
-                            if (index % 2 === 1) sectionEl.classList.add('is-reversed');
-
-                            if (section.imageUrl) {
-                                const image = document.createElement('img');
-                                image.src = section.imageUrl;
-                                image.alt = section.title || 'Снимка към секцията За нас';
-                                image.loading = 'lazy';
-                                sectionEl.appendChild(image);
-                            }
-
-                            const content = document.createElement('div');
-                            content.className = 'about-extra-content';
-                            if (section.title) {
-                                const heading = document.createElement('h2');
-                                heading.textContent = section.title;
-                                content.appendChild(heading);
-                            }
-                            if (section.desc) {
-                                const paragraph = document.createElement('p');
-                                paragraph.textContent = section.desc;
-                                content.appendChild(paragraph);
-                            }
-                            sectionEl.appendChild(content);
-                            return sectionEl;
-                        });
-                        sectionsContainer.replaceChildren(...sectionElements);
-                        sectionsContainer.hidden = false;
-                    }
                 }
             } catch (e) {
                 console.error('Грешка при зареждане на съдържанието „За нас“', e);
