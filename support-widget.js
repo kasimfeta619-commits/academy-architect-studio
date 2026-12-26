@@ -55,7 +55,7 @@ document.addEventListener('DOMContentLoaded', async function () {
       time2: "След 6 месеца или повече",
       time3: "Засега събирам идеи",
       triggerText: "Консултант",
-      triggerHint: "Идеи и записване",
+      triggerHint: "Проект · бюджет · среща",
       brandLabel: "ACADEMY ARCHITECT STUDIO",
       agentLabel: "Архитектурен помощник",
       msgNo: "Разгледай спокойно проектите. Можеш да се върнеш към помощника по всяко време.",
@@ -103,7 +103,7 @@ document.addEventListener('DOMContentLoaded', async function () {
       time2: "In 6 months or more",
       time3: "Just gathering ideas",
       triggerText: "Consultant",
-      triggerHint: "Project ideas and bookings",
+      triggerHint: "Projects · budget · booking",
       brandLabel: "ACADEMY ARCHITECT STUDIO",
       agentLabel: "Architecture assistant",
       msgNo: "Take your time exploring the projects. You can return to the assistant whenever you like.",
@@ -290,7 +290,7 @@ document.addEventListener('DOMContentLoaded', async function () {
     const isOpen = !widget.classList.contains('is-collapsed');
 
     widget.innerHTML = `
-      <div id="support-panel" class="support-screen" role="dialog" aria-modal="false" aria-labelledby="support-title">
+      <div id="support-panel" class="support-screen" role="dialog" aria-modal="false" aria-labelledby="support-title" aria-describedby="support-message">
         <div class="support-header">
           <span class="support-mark" aria-hidden="true">АС</span>
           <div class="support-agent">
@@ -300,8 +300,8 @@ document.addEventListener('DOMContentLoaded', async function () {
           <button class="support-close" type="button" aria-label="${lang === 'en' ? 'Close assistant' : 'Затвори помощника'}">×</button>
         </div>
         <div class="support-copy">
-          <strong id="support-title">${t.title}</strong>
-          <span class="support-message" role="status" aria-live="polite">${messageText}</span>
+          <strong id="support-title" tabindex="-1">${t.title}</strong>
+          <span id="support-message" class="support-message" role="status" aria-live="polite">${messageText}</span>
         </div>
         <div class="support-content">${contentHTML}</div>
       </div>
@@ -316,6 +316,7 @@ document.addEventListener('DOMContentLoaded', async function () {
     `;
 
     attachListeners();
+    if (isOpen) widget.querySelector('#support-title')?.focus({ preventScroll: true });
   }
 
   await renderWidgetContent();
