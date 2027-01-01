@@ -38,8 +38,8 @@ document.addEventListener('DOMContentLoaded', async function () {
       opt2Hint: "Бърза сметка за бюджета",
       opt3: "AI планер",
       opt3Hint: "Първа идея за разпределение",
-      opt4: "Запази консултация",
-      opt4Hint: "Избери дата и удобен час",
+      quickBooking: "Запази час",
+      quickBookingHint: "Избери дата и свободен час",
       opt5: "Разглеждам засега",
       step1Title: "Стъпка 1 от 3 · Тип имот",
       sub1: "Семейна къща",
@@ -55,7 +55,7 @@ document.addEventListener('DOMContentLoaded', async function () {
       time2: "След 6 месеца или повече",
       time3: "Засега събирам идеи",
       triggerText: "Консултант",
-      triggerHint: "Идеи и записване",
+      triggerHint: "Проект · бюджет · среща",
       brandLabel: "ACADEMY ARCHITECT STUDIO",
       agentLabel: "Архитектурен помощник",
       msgNo: "Разгледай спокойно проектите. Можеш да се върнеш към помощника по всяко време.",
@@ -86,8 +86,8 @@ document.addEventListener('DOMContentLoaded', async function () {
       opt2Hint: "A quick first budget check",
       opt3: "AI space planner",
       opt3Hint: "Explore an initial layout",
-      opt4: "Book a consultation",
-      opt4Hint: "Choose a date and time",
+      quickBooking: "Book a consultation",
+      quickBookingHint: "Choose a date and available time",
       opt5: "Just browsing",
       step1Title: "Step 1 of 3 · Property type",
       sub1: "Family house",
@@ -103,7 +103,7 @@ document.addEventListener('DOMContentLoaded', async function () {
       time2: "In 6 months or more",
       time3: "Just gathering ideas",
       triggerText: "Consultant",
-      triggerHint: "Project ideas and bookings",
+      triggerHint: "Projects · budget · booking",
       brandLabel: "ACADEMY ARCHITECT STUDIO",
       agentLabel: "Architecture assistant",
       msgNo: "Take your time exploring the projects. You can return to the assistant whenever you like.",
@@ -174,11 +174,17 @@ document.addEventListener('DOMContentLoaded', async function () {
     if (currentView === 'home') {
       messageText = t.message;
       contentHTML = `
+        <button class="support-quick-booking" type="button" data-action="go-booking">
+          <span class="support-quick-booking-copy">
+            <strong>${t.quickBooking}</strong>
+            <span>${t.quickBookingHint}</span>
+          </span>
+          <span class="support-quick-booking-arrow" aria-hidden="true">↗</span>
+        </button>
         <div class="support-options" role="group" aria-label="${t.agentLabel}">
           ${renderHomeAction('go-project', t.opt1, t.opt1Hint)}
           ${renderHomeAction('go-estimator', t.opt2, t.opt2Hint)}
           ${renderHomeAction('go-ai', t.opt3, t.opt3Hint)}
-          ${renderHomeAction('go-booking', t.opt4, t.opt4Hint)}
           <button class="support-option support-option-muted" type="button" data-action="go-no">
             <span class="support-option-copy"><strong>${t.opt5}</strong></span>
             <span class="support-option-arrow" aria-hidden="true">↗</span>
@@ -287,7 +293,7 @@ document.addEventListener('DOMContentLoaded', async function () {
     const isOpen = !widget.classList.contains('is-collapsed');
 
     widget.innerHTML = `
-      <div id="support-panel" class="support-screen" role="dialog" aria-modal="false" aria-labelledby="support-title">
+      <div id="support-panel" class="support-screen" role="dialog" aria-modal="false" aria-labelledby="support-title" aria-describedby="support-message">
         <div class="support-header">
           <span class="support-mark" aria-hidden="true">АС</span>
           <div class="support-agent">
@@ -297,8 +303,8 @@ document.addEventListener('DOMContentLoaded', async function () {
           <button class="support-close" type="button" aria-label="${lang === 'en' ? 'Close assistant' : 'Затвори помощника'}">×</button>
         </div>
         <div class="support-copy">
-          <strong id="support-title">${t.title}</strong>
-          <span class="support-message" role="status" aria-live="polite">${messageText}</span>
+          <strong id="support-title" tabindex="-1">${t.title}</strong>
+          <span id="support-message" class="support-message" role="status" aria-live="polite">${messageText}</span>
         </div>
         <div class="support-content">${contentHTML}</div>
       </div>
@@ -313,6 +319,7 @@ document.addEventListener('DOMContentLoaded', async function () {
     `;
 
     attachListeners();
+    if (isOpen) widget.querySelector('#support-title')?.focus({ preventScroll: true });
   }
 
   await renderWidgetContent();
